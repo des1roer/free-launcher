@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Launcher</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f1115;
+    color: #e8e8e8;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    text-align: center;
+    padding: 24px;
+    box-sizing: border-box;
+  }
+  .card { max-width: 480px; }
+  h1 { font-size: 1.8rem; margin-bottom: 0.4em; }
+  p { color: #a7adb8; line-height: 1.5; }
+  .version { font-family: monospace; color: #7fb3ff; }
+  .download {
+    display: inline-block;
+    margin-top: 24px;
+    padding: 14px 28px;
+    background: #2f81f7;
+    color: #fff;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  .download:hover { background: #4993ff; }
+  .note { margin-top: 20px; font-size: 0.85rem; color: #777; }
+  a.repo { color: #7fb3ff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Free Launcher</h1>
+    <p>Лаунчер для каталога игровых портов с открытым исходным кодом: установка, обновление и запуск без Google Play.</p>
+    <p>Текущая версия: <span class="version">0.2.0</span></p>
+    <a class="download" href="https://github.com/des1roer/free-launcher/releases/latest/download/free-launcher-0.2.0.apk">
+      Скачать APK
+    </a>
+    <p class="note">
+      Android 8.0+. Потребуется разрешить установку из сторонних источников.<br>
+      Исходный код и все релизы: <a class="repo" href="https://github.com/des1roer/free-launcher">github.com/des1roer/free-launcher</a>
+    </p>
+  </div>
+</body>
+</html>
