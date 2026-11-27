@@ -8,7 +8,7 @@ sealed interface AssetSelector {
 }
 
 /**
- * Covers vcmi / OpenMW / DevilutionX: one ABI target in practice, device-independent
+ * Covers vcmi / OpenMW / DevilutionX / fallout2-ce: one ABI target in practice, device-independent
  * choice. Filters to candidates containing every string in [mustContainAll] (e.g.
  * "arm64-v8a"), then returns the first candidate matching, in order, one of
  * [preferredSubstrings] (e.g. prefer a bundled-game-data build over a plain one),
@@ -32,27 +32,36 @@ data class PreferredNameAssetSelector(
 }
 
 /**
- * nfsu2-recompiled's bespoke, CPU-conditional dual-variant logic. The "...-a720-fast-pgo.apk"
- * build is only validated for Cortex-A720/A725 cores on the MediaTek Dimensity 8400
- * (Xiaomi 15T); upstream release notes warn it is slower or crashes at launch on other
- * chips. This selector hands it out only for the exact device it was built for, never as
- * a "probably fine" fallback.
+ * Shared logic for the "NFS recompiled" family (nfsu1-recompiled, nfsu2-recompiled,
+ * nfsmwpc-recompiled): each ships a safe generic build plus an opt-in build compiled
+ * specifically for Cortex-A720/A725 cores (`-mcpu=cortex-a720`, fixed guest-memory base),
+ * which upstream release notes warn is slower or crashes at launch on any other chip.
+ * That build is only validated against the MediaTek Dimensity 8400 in this user's
+ * Xiaomi 15T - it is never offered as a "probably fine" fallback for any other device,
+ * known or not.
+ *
+ * [requiredSubstrings] handles the fact that these three forks don't all encode the ABI
+ * in the filename the same way (nfsu2/nfsmwpc do, e.g. "arm64-v8a"; nfsu1 doesn't, so pass
+ * an empty list there).
  */
-object Nfsu2AssetSelector : AssetSelector {
+class CortexA720FastAssetSelector(
+    private val requiredSubstrings: List<String> = emptyList(),
+    private val fastMarker: String = "a720-fast",
+    private val safeMarker: String = "light",
+) : AssetSelector {
     override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? {
-        val arm64 = assets.filter {
-            it.name.contains("arm64-v8a", ignoreCase = true) && it.name.endsWith(".apk", ignoreCase = true)
+        val candidates = assets.filter { asset ->
+            asset.name.endsWith(".apk", ignoreCase = true) &&
+                requiredSubstrings.all { asset.name.contains(it, ignoreCase = true) }
         }
-        val light = arm64.firstOrNull {
-            it.name.contains("light", ignoreCase = true) && !it.name.contains("a720", ignoreCase = true)
+        val safe = candidates.firstOrNull {
+            it.name.contains(safeMarker, ignoreCase = true) && !it.name.contains(fastMarker, ignoreCase = true)
         }
-        val a720Fast = arm64.firstOrNull {
-            it.name.contains("a720", ignoreCase = true) && it.name.contains("pgo", ignoreCase = true)
-        }
+        val fast = candidates.firstOrNull { it.name.contains(fastMarker, ignoreCase = true) }
         return when (device) {
-            KnownDevice.XIAOMI_15T -> a720Fast ?: light
-            KnownDevice.POCO_PAD -> light
-            KnownDevice.OTHER -> light
+            KnownDevice.XIAOMI_15T -> fast ?: safe
+            KnownDevice.POCO_PAD -> safe
+            KnownDevice.OTHER -> safe
         }
     }
 }
