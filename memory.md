@@ -1,0 +1,83 @@
+# Free Launcher — журнал работ
+
+## 2026-11-27 — 2026-11-28: что сделано
+
+### Лаунчер (этот репозиторий)
+
+- **Каталог** (`Catalog.kt`): VCMI, NFSU1, NFSU2, NFS Most Wanted (2005), OpenMW, DevilutionX.
+  Fallout 2 CE убран (2026-11-27, просьба пользователя; данных игры на ПК нет, репо не склонирован).
+- **Выбор APK** (`AssetSelector.kt`): `CortexA720FastAssetSelector` (три NFS) берёт `*embedded*.apk`
+  (игра внутри) на любом устройстве, иначе light; a720-fast — только Xiaomi 15T.
+  `PreferredNameAssetSelector` (VCMI/OpenMW/DevilutionX) — по подстрокам, у всех трёх выбирается сборка с данными.
+  Проверено прогоном селекторов на реальных именах ассетов: полная версия ставится у всех, кроме NFS MW.
+- **Скачанный APK удаляется** после записи в сессию PackageInstaller (`ApkInstaller.kt`) — embedded до ~2 ГБ.
+- **Автообновление самого лаунчера** (по образцу `nfsu2-recompiled/.../ReleaseUpdates.java`):
+  `update/` (`ReleaseVersion`, `ReleaseNotes`, `SelfUpdateRepo`, `SelfUpdater`), `ui/SelfUpdateViewModel.kt`,
+  `ui/SelfUpdateDialogs.kt`. Проверка при запуске (кеш 6 ч) и кнопка «Обновления»; диалог о новом теге — один раз;
+  APK принимается только из релиза `des1roer/free-launcher` того же тега; «Что нового» после обновления.
+  В отличие от NFSU2 ставит APK сам, а не открывает браузер.
+- **README**: описание, как работает, UML (Mermaid) — коммит пользователя `60e06b2 uml`.
+- **GitHub Pages**: `index.html` + `.nojekyll` в корне `main`, https://des1roer.github.io/free-launcher/ —
+  кнопка ведёт на `releases/latest/download/free-launcher-<версия>.apk`. **Имя APK содержит версию — при
+  каждом релизе обновлять версию и ссылку в `index.html`.**
+- **Описание репо**: Website = ссылка на Pages, она же в description.
+- **Релизы**: v0.2.0, v0.3.0 (embedded-сборки, удаление Fallout 2), **v0.4.0 — текущий latest**
+  (автообновление). Все подписаны одним ключом (SHA-256 `5100506536945d57…2866e6e`, см. автопамять
+  `release-signing-keystore`). Тесты: 22/22.
+- `pik.txt` — черновик анонса для Пикабу, **не закоммичен** намеренно.
+
+### Репозитории игр (по явному подтверждению пользователя 2026-11-27 публиковать сборки с файлами игр)
+
+| Репо | Последний релиз | Что в нём |
+|---|---|---|
+| nfsu2-recompiled | 1.0.45 | + `...-arm64-v8a--embedded.apk` (1,9 ГБ, собран `-PnfsGameData=C:/games/nfsu2`), light, light-a720-fast-pgo |
+| nfsmwpc-recompiled | 1.1.0 (новый) | embedded только `.apk.7z` (APK 3,3 ГБ > лимита GitHub 2 ГБ), `--light.apk` (дособран 2026-11-28), `--light-a720-fast.apk` |
+| nfsu1-recompiled | v1.1.0 | `NFSU1-embedded.apk` (1,35 ГБ), light, light-a720-fast — не трогали |
+| DevilutionX | 1.0.0 | `DevilutionX-ru-arm64.apk` (704 МБ) уже с MPQ — не трогали |
+| vcmi | 1.1.0 | `vcmi-bundled-h3data-arm64-v8a.apk` — не трогали |
+| OpenMW-Android | v1.0.0 | embedded Morrowind + light — не трогали |
+
+В `nfsmwpc-recompiled/memory.md` дописаны записи (не закоммичены — в том репо правило «не коммитить без просьбы»).
+В `nfsu2-recompiled` записан и запушен `memory.md` (коммит `d29fbde`); там же остались чужие незакоммиченные правки — не трогали.
+
+### POCO Pad (serial `adb-19279312-zphBYE._adb-tls-connect._tcp`, PIN-блокировка)
+
+- Free Launcher: стоит **тестовая сборка 0.2.9** (versionCode 3, новый код автообновления, release-ключ) —
+  для проверки, что она сама предложит v0.4.0.
+- NFSU1: light 0.2.12 поставлен через adb; файлы игры залиты в `/storage/emulated/0/nfsu1` (1,2 ГБ из
+  `C:/games/Need for Speed Underground`, без AutoRun/uniws/dimap/patches); выдан `MANAGE_EXTERNAL_STORAGE`.
+- NFS MW: light 0.1.17 (поставлен через лаунчер, без данных игры).
+
+## Не сделано / не проверено
+
+- **Автообновление на устройстве не проверено.** Шаг: разблокировать POCO Pad, открыть Free Launcher (0.2.9) →
+  должен появиться «Доступна версия v0.4.0» → «Обновить» → после установки «Обновлено до v0.4.0».
+- Экран NFSU1 с залитой папкой не видели (планшет заблокировался) — по коду `LauncherActivity.refresh()`
+  проверки должны пройти; запуск гонки не проверен.
+- Embedded-сборки NFSU1/NFSU2 через лаунчер на устройстве не ставились.
+- **NFS MW без данных игры** через лаунчер. Идея: отдельный архив данных частями < 2 ГБ + распаковка в
+  `/storage/emulated/0/nfsmw` (нужно «доступ ко всем файлам»). Пользователь ещё не решил.
+- UML в README не отрендерен локально (npm ECONNRESET на пакете `mermaid`) — проверить вид на github.com.
+- Уже установленная light-версия игры не заменяется на embedded автоматически (лаунчер сравнивает только тег).
+
+## Команды
+
+```bash
+# сборка и тесты
+./gradlew.bat clean testDebugUnitTest assembleRelease
+# подпись/версия
+BT=$(ls -d C:/Android/Sdk/build-tools/* | sort -V | tail -1)
+"$BT/apksigner.bat" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep SHA-256
+# релиз: поднять versionCode/versionName в app/build.gradle.kts и версию+ссылку в index.html, затем
+git tag vX.Y.Z && git push origin main vX.Y.Z
+gh release create vX.Y.Z free-launcher-X.Y.Z.apk --title "Free Launcher X.Y.Z" --notes-file notes.md --verify-tag
+
+# adb (Git Bash: обязательно MSYS_NO_PATHCONV=1, иначе пути /storage/... ломаются)
+export MSYS_NO_PATHCONV=1
+ADB=C:/Android/Sdk/platform-tools/adb.exe; S=adb-19279312-zphBYE._adb-tls-connect._tcp
+"$ADB" -s $S shell dumpsys trust | grep -o "deviceLocked=[0-9]"
+"$ADB" -s $S shell screencap -p /sdcard/s.png && "$ADB" -s $S pull /sdcard/s.png   # exec-out портит PNG
+"$ADB" -s $S shell uiautomator dump /sdcard/ui.xml && "$ADB" -s $S pull /sdcard/ui.xml
+```
+
+Временные файлы сессии: `C:\Users\des\AppData\Local\Temp\fl-test` (APK, заметки к релизам, скрипты) — можно удалить.
