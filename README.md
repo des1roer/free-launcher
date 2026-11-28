@@ -36,6 +36,212 @@ APK-ассета из релиза:
    релизы `des1roer/free-launcher`, предлагает новую версию, скачивает и ставит её, а после
    обновления показывает, что нового.
 
+### Компоненты
+
+```mermaid
+classDiagram
+    direction LR
+    class MainActivity {
+        запрос разрешения на установку
+    }
+    class MainScreen {
+        карточки игр
+        диалоги обновления лаунчера
+    }
+    class CatalogViewModel {
+        +refreshOne(entry)
+        +onPrimaryAction(entry)
+        +resumeAfterInstallPermission(entry, file, tag)
+    }
+    class SelfUpdateViewModel {
+        +check(manual)
+        +startUpdate(tag, apk)
+        +closeWhatsNew()
+    }
+    class Catalog {
+        +entries List~CatalogEntry~
+    }
+    class CatalogEntry {
+        +id
+        +githubRepo
+        +packageId
+        +assetSelector
+    }
+    class AssetSelector {
+        <<interface>>
+        +select(assets, device) ReleaseAsset
+    }
+    class PreferredNameAssetSelector
+    class CortexA720FastAssetSelector
+    class DeviceProfile {
+        +current KnownDevice
+    }
+    class GitHubReleaseApi {
+        +fetchLatestRelease(owner, repo)
+        +fetchReleaseByTag(owner, repo, tag)
+    }
+    class SelfUpdater {
+        +latest(force) SelfRelease
+        +pendingWhatsNew() String
+        +notes(tag) String
+    }
+    class PackageInspector {
+        +installedVersion(packageId)
+    }
+    class InstalledTagStore {
+        +get(entryId)
+        +set(entryId, tag)
+    }
+    class ApkDownloader {
+        +download(asset, onProgress) File
+    }
+    class ApkInstaller {
+        +install(file, entryId, tag)
+    }
+    class InstallResultReceiver
+    class CatalogEventBus {
+        +events SharedFlow~InstallOutcome~
+    }
+    class LaunchHelper {
+        +launch(context, packageId)
+    }
+
+    MainActivity --> MainScreen
+    MainScreen --> CatalogViewModel
+    MainScreen --> SelfUpdateViewModel
+    CatalogViewModel --> Catalog
+    Catalog *-- CatalogEntry
+    CatalogEntry --> AssetSelector
+    AssetSelector <|.. PreferredNameAssetSelector
+    AssetSelector <|.. CortexA720FastAssetSelector
+    CatalogViewModel --> DeviceProfile
+    CatalogViewModel --> GitHubReleaseApi
+    CatalogViewModel --> PackageInspector
+    CatalogViewModel --> InstalledTagStore
+    CatalogViewModel --> ApkDownloader
+    CatalogViewModel --> ApkInstaller
+    CatalogViewModel --> LaunchHelper
+    SelfUpdateViewModel --> SelfUpdater
+    SelfUpdateViewModel --> ApkDownloader
+    SelfUpdateViewModel --> ApkInstaller
+    SelfUpdater --> GitHubReleaseApi
+    ApkInstaller ..> InstallResultReceiver : результат PackageInstaller
+    InstallResultReceiver --> CatalogEventBus
+    CatalogEventBus ..> CatalogViewModel : InstallOutcome
+    CatalogEventBus ..> SelfUpdateViewModel : InstallOutcome
+```
+
+### Установка игры
+
+```mermaid
+sequenceDiagram
+    actor User as Пользователь
+    participant VM as CatalogViewModel
+    participant GH as GitHubReleaseApi
+    participant Sel as AssetSelector
+    participant Store as InstalledTagStore
+    participant DL as ApkDownloader
+    participant Inst as ApkInstaller
+    participant PI as PackageInstaller (Android)
+    participant RX as InstallResultReceiver
+    participant Bus as CatalogEventBus
+
+    VM->>GH: fetchLatestRelease(owner, repo)
+    GH-->>VM: tag и список ассетов
+    VM->>Sel: select(assets, DeviceProfile.current)
+    Sel-->>VM: APK или null
+    VM->>Store: get(entryId)
+    Note over VM: NotInstalled, UpdateAvailable, UpToDate или Error
+    User->>VM: «Установить» / «Обновить»
+    VM->>DL: download(asset)
+    DL-->>VM: файл в cacheDir, прогресс по ходу
+    alt нет разрешения на установку
+        VM-->>User: «Открыть настройки»
+        User->>VM: разрешение выдано
+    end
+    VM->>Inst: install(file, entryId, tag)
+    Inst->>PI: сессия, запись APK, commit
+    Note over Inst: скачанный файл удаляется
+    PI->>RX: STATUS_PENDING_USER_ACTION
+    RX->>User: системное окно «Установить?»
+    User->>PI: подтверждение
+    PI->>RX: STATUS_SUCCESS или ошибка
+    RX->>Bus: InstallOutcome
+    Bus->>VM: Success(entryId, tag)
+    VM->>Store: set(entryId, tag)
+    VM->>VM: refreshOne → UpToDate, кнопка «Играть»
+```
+
+### Состояния карточки игры
+
+```mermaid
+stateDiagram-v2
+    [*] --> Checking
+    Checking --> NotInstalled: пакета нет
+    Checking --> UpToDate: сохранённый тег = последний
+    Checking --> UpdateAvailable: тег отличается
+    Checking --> Error: нет подходящего APK или сети
+    NotInstalled --> Downloading: «Установить»
+    UpdateAvailable --> Downloading: «Обновить»
+    Downloading --> AwaitingInstallPermission: нет разрешения
+    Downloading --> Installing
+    Downloading --> Error: загрузка упала
+    AwaitingInstallPermission --> Installing: разрешение выдано
+    Installing --> Checking: успех
+    Installing --> Error: отказ или ошибка установки
+    Error --> Checking: «Повторить»
+    UpToDate --> UpToDate: «Играть» запускает игру
+```
+
+### Выбор APK для портов NFS
+
+```mermaid
+flowchart TD
+    A[APK из последнего релиза с нужным ABI] --> B{Есть *embedded*.apk?}
+    B -- да --> E[embedded: игра внутри, любое устройство]
+    B -- нет --> C{Устройство — Xiaomi 15T?}
+    C -- да --> F{Есть a720-fast?}
+    F -- да --> G[light-a720-fast]
+    F -- нет --> H[light]
+    C -- нет --> H
+```
+
+### Обновление самого лаунчера
+
+```mermaid
+sequenceDiagram
+    actor User as Пользователь
+    participant VM as SelfUpdateViewModel
+    participant SU as SelfUpdater
+    participant GH as GitHub des1roer/free-launcher
+    participant Inst as ApkDownloader + ApkInstaller
+
+    Note over VM: запуск лаунчера
+    VM->>SU: pendingWhatsNew()
+    opt versionCode вырос с прошлого запуска
+        SU->>GH: релиз по тегу vX.Y.Z
+        VM-->>User: «Обновлено до vX.Y.Z» и текст релиза
+    end
+    VM->>SU: latest(force = false)
+    alt проверяли меньше 6 часов назад
+        SU-->>VM: ответ из кеша
+    else
+        SU->>GH: releases/latest
+        GH-->>SU: tag, текст, ассеты
+        SU-->>VM: tag, текст, APK только из этого релиза
+    end
+    opt тег новее установленной версии и о нём ещё не сообщали
+        VM-->>User: «Доступна версия vX.Y.Z»
+        User->>VM: «Обновить»
+        VM->>Inst: скачать APK и установить
+        Inst-->>User: системное окно установки
+        Note over User,Inst: лаунчер перезапускается уже новой версией
+    end
+    User->>VM: кнопка «Обновления»
+    VM->>SU: latest(force = true)
+    VM-->>User: новая версия, «Обновлений нет» или ошибка
+```
+
 ## Требования
 
 - Android 8.0+ (`minSdk 26`)
