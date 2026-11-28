@@ -60,14 +60,5 @@ object Catalog {
                 mustContainAll = listOf("arm64"),
             ),
         ),
-        CatalogEntry(
-            id = "fallout2ce",
-            displayName = "Fallout 2 (Community Edition)",
-            githubRepo = "fallout2-ce",
-            packageId = "com.des1roer.fallout2ce",
-            // Single arm64-v8a release asset, no ABI/CPU token in the filename at all
-            // (e.g. "fallout2-ce-1.3.0-des1roer.1-pocopad-ru1c.apk") - no filter needed.
-            assetSelector = PreferredNameAssetSelector(),
-        ),
     )
 }

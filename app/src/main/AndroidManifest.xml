@@ -11,7 +11,6 @@
         <package android:name="com.nfsmw.androidevolved" />
         <package android:name="com.ast.openmw" />
         <package android:name="org.diasurgical.devilutionx" />
-        <package android:name="com.des1roer.fallout2ce" />
     </queries>
 
     <application
