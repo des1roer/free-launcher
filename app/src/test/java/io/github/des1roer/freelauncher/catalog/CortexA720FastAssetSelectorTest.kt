@@ -76,13 +76,28 @@ class CortexA720FastAssetSelectorTest {
     }
 
     @Test
-    fun `archived embedded build is not installable and falls back to light`() {
+    fun `archived game build too big for github wins over light on every device`() {
         val archived = ReleaseAsset(
             name = "NFSMWPC-AndroidEvolved-0.1.17-arm64-v8a.apk.7z",
             downloadUrl = "https://example.invalid/mw.7z",
             sizeBytes = 1,
         )
-        assertEquals(light.name, selector.select(listOf(light, fast, archived), KnownDevice.POCO_PAD)?.name)
+        val names = KnownDevice.entries.map { selector.select(listOf(light, fast, archived), it)?.name }
+        assertEquals(listOf(archived.name, archived.name, archived.name), names)
+    }
+
+    @Test
+    fun `embedded apk is preferred over an archived one`() {
+        val embedded = ReleaseAsset("NFSU2-AndroidEvolved-1.0.45-arm64-v8a--embedded.apk", "https://example.invalid/e.apk", 1)
+        val archived = ReleaseAsset("NFSU2-AndroidEvolved-1.0.45-arm64-v8a.apk.7z", "https://example.invalid/a.7z", 1)
+        assertEquals(embedded.name, selector.select(listOf(archived, light, embedded), KnownDevice.POCO_PAD)?.name)
+    }
+
+    @Test
+    fun `archive for another abi or a fast build is never selected`() {
+        val otherAbi = ReleaseAsset("NFSMWPC-AndroidEvolved-0.1.17-armeabi-v7a.apk.7z", "https://example.invalid/v7.7z", 1)
+        val fastArchive = ReleaseAsset("NFSMWPC-AndroidEvolved-0.1.17-arm64-v8a-a720-fast.apk.7z", "https://example.invalid/f.7z", 1)
+        assertEquals(light.name, selector.select(listOf(otherAbi, fastArchive, light), KnownDevice.POCO_PAD)?.name)
     }
 
     @Test

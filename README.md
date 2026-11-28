@@ -24,9 +24,13 @@ APK-ассета из релиза:
 
 1. `GitHubReleaseApi` запрашивает последний релиз репозитория игры на GitHub.
 2. `AssetSelector` выбирает подходящий APK-ассет из релиза: сборка со встроенными
-   файлами игры (`embedded`), если она опубликована как `.apk`, иначе — сборка без
-   данных с учётом ABI/CPU-профиля устройства (см. `DeviceProfile`).
+   файлами игры — `*embedded*.apk` или, если APK больше лимита GitHub в 2 ГБ (NFS Most
+   Wanted, 3,3 ГБ), `.apk.7z`; иначе — сборка без данных с учётом ABI/CPU-профиля
+   устройства (см. `DeviceProfile`).
 3. `ApkDownloader` скачивает APK, `ApkInstaller` ставит его через `PackageInstaller`.
+   APK из `.apk.7z` (`ArchivedApk`, Apache Commons Compress) распаковывается потоком
+   прямо в сессию установки, без промежуточного файла: на пике нужно место под архив и
+   под сам APK. Перед распаковкой проверяется свободное место.
 4. `InstalledTagStore` запоминает (в `SharedPreferences`) тег установленного релиза для
    каждой игры, чтобы при следующем запуске можно было понять, вышло ли обновление —
    `versionName` самой игры для этого не годится, т.к. не все порты синхронизируют его
@@ -200,6 +204,10 @@ stateDiagram-v2
     UpdateAvailable --> Downloading: «Обновить»
     Downloading --> AwaitingInstallPermission: нет разрешения
     Downloading --> Installing
+    Downloading --> Unpacking: скачан .apk.7z
+    Unpacking --> Installing: APK записан в сессию
+    Unpacking --> Error: нет места или архив повреждён
+    AwaitingInstallPermission --> Unpacking: разрешение выдано, это архив
     Downloading --> Error: загрузка упала
     AwaitingInstallPermission --> Installing: разрешение выдано
     Installing --> Checking: успех
@@ -219,7 +227,9 @@ stateDiagram-v2
 flowchart TD
     A[APK из последнего релиза с нужным ABI] --> B{Есть *embedded*.apk?}
     B -- да --> E[embedded: игра внутри, любое устройство]
-    B -- нет --> C{Устройство — Xiaomi 15T?}
+    B -- нет --> Z{Есть .apk.7z?}
+    Z -- да --> Y[архив: распаковка при установке, любое устройство]
+    Z -- нет --> C{Устройство — Xiaomi 15T?}
     C -- да --> F{Есть a720-fast?}
     F -- да --> G[light-a720-fast]
     F -- нет --> H[light]

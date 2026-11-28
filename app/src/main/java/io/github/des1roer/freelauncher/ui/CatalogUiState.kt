@@ -17,6 +17,8 @@ sealed interface EntryState {
 
     /** [progress] in [0f, 1f], or -1f if the total size is unknown (indeterminate). */
     data class Downloading(val progress: Float) : EntryState
+    /** Streaming the APK out of a `.apk.7z` into the install session; [progress] in [0f, 1f]. */
+    data class Unpacking(val progress: Float) : EntryState
     data object Installing : EntryState
     data class AwaitingInstallPermission(val file: File, val tag: String) : EntryState
     data object Deleting : EntryState

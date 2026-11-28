@@ -12,6 +12,7 @@ import io.github.des1roer.freelauncher.github.GitHubReleaseApi
 import io.github.des1roer.freelauncher.github.ReleaseAsset
 import io.github.des1roer.freelauncher.install.ApkDownloader
 import io.github.des1roer.freelauncher.install.ApkInstaller
+import io.github.des1roer.freelauncher.install.ArchivedApk
 import io.github.des1roer.freelauncher.install.CatalogEventBus
 import io.github.des1roer.freelauncher.install.GameDataStore
 import io.github.des1roer.freelauncher.install.InstallOutcome
@@ -125,10 +126,13 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     private fun startInstall(entry: CatalogEntry, asset: ReleaseAsset, tag: String) {
         viewModelScope.launch {
             update(entry.id) { EntryState.Downloading(0f) }
+            var shownPercent = -1
             val file = try {
                 downloader.download(asset) { read, total ->
-                    update(entry.id) {
-                        EntryState.Downloading(if (total > 0) read.toFloat() / total else -1f)
+                    val percent = if (total > 0) (read * 100 / total).toInt() else -1
+                    if (percent != shownPercent) {
+                        shownPercent = percent
+                        update(entry.id) { EntryState.Downloading(if (percent >= 0) percent / 100f else -1f) }
                     }
                 }
             } catch (e: IOException) {
@@ -141,15 +145,30 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                 update(entry.id) { EntryState.AwaitingInstallPermission(file, tag) }
                 return@launch
             }
-            update(entry.id) { EntryState.Installing }
-            installer.install(file, entry.id, tag)
+            installDownloaded(entry, file, tag)
         }
     }
 
     fun resumeAfterInstallPermission(entry: CatalogEntry, file: File, tag: String) {
-        viewModelScope.launch {
+        viewModelScope.launch { installDownloaded(entry, file, tag) }
+    }
+
+    private suspend fun installDownloaded(entry: CatalogEntry, file: File, tag: String) {
+        update(entry.id) { if (ArchivedApk.isArchive(file)) EntryState.Unpacking(0f) else EntryState.Installing }
+        var shownPercent = 0
+        try {
+            withContext(Dispatchers.IO) {
+                installer.install(file, entry.id, tag) { progress ->
+                    val percent = (progress * 100).toInt()
+                    if (percent != shownPercent) {
+                        shownPercent = percent
+                        update(entry.id) { EntryState.Unpacking(percent / 100f) }
+                    }
+                }
+            }
             update(entry.id) { EntryState.Installing }
-            installer.install(file, entry.id, tag)
+        } catch (e: IOException) {
+            update(entry.id) { EntryState.Error("Не удалось установить: ${e.message}") }
         }
     }
 

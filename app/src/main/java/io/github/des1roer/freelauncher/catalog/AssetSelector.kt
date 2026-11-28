@@ -40,8 +40,10 @@ data class PreferredNameAssetSelector(
  * Xiaomi 15T - it is never offered as a "probably fine" fallback for any other device,
  * known or not.
  *
- * A portable build with the game files inside ([embeddedMarker]) wins over both on every
- * device: the light builds are unplayable until the user copies the PC game over by hand.
+ * A portable build with the game files inside wins over both on every device: the light
+ * builds are unplayable until the user copies the PC game over by hand. It is either an
+ * APK named with [embeddedMarker] or, when it outgrows GitHub's 2 GiB asset limit (NFS MW),
+ * the same APK packed as `.apk.7z`, which the installer unpacks.
  *
  * [requiredSubstrings] handles the fact that these three forks don't all encode the ABI
  * in the filename the same way (nfsu2/nfsmwpc do, e.g. "arm64-v8a"; nfsu1 doesn't, so pass
@@ -52,15 +54,22 @@ class CortexA720FastAssetSelector(
     private val fastMarker: String = "a720-fast",
     private val safeMarker: String = "light",
     private val embeddedMarker: String = "embedded",
+    private val archivedApkSuffix: String = ".apk.7z",
 ) : AssetSelector {
     override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? {
+        val portable = assets.filter { asset ->
+            requiredSubstrings.all { asset.name.contains(it, ignoreCase = true) } &&
+                !asset.name.contains(fastMarker, ignoreCase = true)
+        }
+        portable.firstOrNull {
+            it.name.endsWith(".apk", ignoreCase = true) && it.name.contains(embeddedMarker, ignoreCase = true)
+        }?.let { return it }
+        portable.firstOrNull { it.name.endsWith(archivedApkSuffix, ignoreCase = true) }?.let { return it }
+
         val candidates = assets.filter { asset ->
             asset.name.endsWith(".apk", ignoreCase = true) &&
                 requiredSubstrings.all { asset.name.contains(it, ignoreCase = true) }
         }
-        candidates.firstOrNull {
-            it.name.contains(embeddedMarker, ignoreCase = true) && !it.name.contains(fastMarker, ignoreCase = true)
-        }?.let { return it }
         val safe = candidates.firstOrNull {
             it.name.contains(safeMarker, ignoreCase = true) && !it.name.contains(fastMarker, ignoreCase = true)
         }

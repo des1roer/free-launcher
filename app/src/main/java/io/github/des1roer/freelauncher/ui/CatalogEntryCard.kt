@@ -31,17 +31,29 @@ fun CatalogEntryCard(
 
             when (val state = model.state) {
                 EntryState.Checking -> Text("Проверка…")
-                is EntryState.NotInstalled -> Text("Доступно: ${state.latestTag}")
-                is EntryState.UpdateAvailable -> Text("${state.installedVersionName} → ${state.latestTag}")
+                is EntryState.NotInstalled -> Text("Доступно: ${state.latestTag}${sizeSuffix(state.asset.sizeBytes)}")
+                is EntryState.UpdateAvailable ->
+                    Text("${state.installedVersionName} → ${state.latestTag}${sizeSuffix(state.asset.sizeBytes)}")
                 is EntryState.UpToDate -> Text("Установлено: ${state.installedVersionName}")
                 is EntryState.Downloading -> {
+                    Text(if (state.progress >= 0f) "Загрузка… ${(state.progress * 100).toInt()}%" else "Загрузка…")
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (state.progress >= 0f) {
                         LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 }
-                EntryState.Installing -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                is EntryState.Unpacking -> {
+                    Text("Распаковка… ${(state.progress * 100).toInt()}%")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                }
+                EntryState.Installing -> {
+                    Text("Установка…")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 EntryState.Deleting -> {
                     Text("Удаление…")
                     Spacer(modifier = Modifier.height(4.dp))
@@ -66,7 +78,8 @@ fun CatalogEntryCard(
                 else -> null
             }
             val busy = model.state is EntryState.Checking || model.state is EntryState.Downloading ||
-                model.state is EntryState.Installing || model.state is EntryState.Deleting
+                model.state is EntryState.Unpacking || model.state is EntryState.Installing ||
+                model.state is EntryState.Deleting
             val deleteLabel = when {
                 busy -> null
                 model.installed -> "Удалить"
@@ -83,3 +96,5 @@ fun CatalogEntryCard(
         }
     }
 }
+
+private fun sizeSuffix(bytes: Long): String = if (bytes > 0) " · ${formatSize(bytes)}" else ""
