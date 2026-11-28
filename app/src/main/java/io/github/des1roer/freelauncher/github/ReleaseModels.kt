@@ -9,4 +9,5 @@ data class ReleaseAsset(
 data class ReleaseInfo(
     val tagName: String,
     val assets: List<ReleaseAsset>,
+    val notes: String = "",
 )

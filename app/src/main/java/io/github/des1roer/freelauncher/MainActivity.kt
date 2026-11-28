@@ -11,28 +11,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
-import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.catalog.DeviceProfile
 import io.github.des1roer.freelauncher.ui.CatalogViewModel
 import io.github.des1roer.freelauncher.ui.MainScreen
-import java.io.File
+import io.github.des1roer.freelauncher.ui.SelfUpdateViewModel
 
 private const val TAG = "FreeLauncher"
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: CatalogViewModel by viewModels()
-    private var pendingPermissionEntry: Triple<CatalogEntry, File, String>? = null
+    private val selfUpdateViewModel: SelfUpdateViewModel by viewModels()
+    private var resumeAfterPermission: (() -> Unit)? = null
 
     private val unknownSourcesLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
-        pendingPermissionEntry?.let { (entry, file, tag) ->
-            if (packageManager.canRequestPackageInstalls()) {
-                viewModel.resumeAfterInstallPermission(entry, file, tag)
-            }
-        }
-        pendingPermissionEntry = null
+        if (packageManager.canRequestPackageInstalls()) resumeAfterPermission?.invoke()
+        resumeAfterPermission = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,8 +44,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 MainScreen(
                     viewModel = viewModel,
-                    onRequestInstallPermission = { entry, file, tag ->
-                        pendingPermissionEntry = Triple(entry, file, tag)
+                    selfUpdateViewModel = selfUpdateViewModel,
+                    onRequestInstallPermission = { resume ->
+                        resumeAfterPermission = resume
                         unknownSourcesLauncher.launch(
                             Intent(
                                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
