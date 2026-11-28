@@ -25,6 +25,7 @@ object DeviceProfile {
      * builds on the same chip, where SOC_MANUFACTURER/SOC_MODEL do not.
      */
     private fun bySoc(): KnownDevice? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         val manufacturer = Build.SOC_MANUFACTURER?.lowercase(Locale.ROOT)
         val model = Build.SOC_MODEL?.lowercase(Locale.ROOT)
         // Qualcomm chips report SOC_MANUFACTURER as "QTI" (Qualcomm Technologies Inc.), not
