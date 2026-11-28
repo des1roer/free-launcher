@@ -64,6 +64,39 @@ class CortexA720FastAssetSelectorTest {
     }
 
     @Test
+    fun `embedded build wins on every device`() {
+        val embedded = ReleaseAsset(
+            name = "NFSU2-AndroidEvolved-1.0.45-arm64-v8a--embedded.apk",
+            downloadUrl = "https://example.invalid/embedded.apk",
+            sizeBytes = 1,
+        )
+        val withEmbedded = listOf(light, fast, embedded)
+        val names = KnownDevice.entries.map { selector.select(withEmbedded, it)?.name }
+        assertEquals(listOf(embedded.name, embedded.name, embedded.name), names)
+    }
+
+    @Test
+    fun `archived embedded build is not installable and falls back to light`() {
+        val archived = ReleaseAsset(
+            name = "NFSMWPC-AndroidEvolved-0.1.17-arm64-v8a.apk.7z",
+            downloadUrl = "https://example.invalid/mw.7z",
+            sizeBytes = 1,
+        )
+        assertEquals(light.name, selector.select(listOf(light, fast, archived), KnownDevice.POCO_PAD)?.name)
+    }
+
+    @Test
+    fun `nfsu1 embedded build without an abi token is selected`() {
+        val nfsu1 = CortexA720FastAssetSelector()
+        val nfsu1Assets = listOf(
+            ReleaseAsset("NFSU1-light.apk", "https://example.invalid/l.apk", 1),
+            ReleaseAsset("NFSU1-light-a720-fast.apk", "https://example.invalid/f.apk", 1),
+            ReleaseAsset("NFSU1-embedded.apk", "https://example.invalid/e.apk", 1),
+        )
+        assertEquals("NFSU1-embedded.apk", nfsu1.select(nfsu1Assets, KnownDevice.POCO_PAD)?.name)
+    }
+
+    @Test
     fun `nfsu1 names without an abi token still resolve`() {
         val nfsu1 = CortexA720FastAssetSelector()
         val nfsu1Light = ReleaseAsset(

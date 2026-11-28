@@ -33,5 +33,6 @@ class ApkInstaller(private val context: Context) {
             )
             session.commit(pendingIntent.intentSender)
         }
+        apkFile.delete()
     }
 }

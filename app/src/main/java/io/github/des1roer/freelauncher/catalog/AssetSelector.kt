@@ -8,7 +8,7 @@ sealed interface AssetSelector {
 }
 
 /**
- * Covers vcmi / OpenMW / DevilutionX / fallout2-ce: one ABI target in practice, device-independent
+ * Covers vcmi / OpenMW / DevilutionX: one ABI target in practice, device-independent
  * choice. Filters to candidates containing every string in [mustContainAll] (e.g.
  * "arm64-v8a"), then returns the first candidate matching, in order, one of
  * [preferredSubstrings] (e.g. prefer a bundled-game-data build over a plain one),
@@ -40,6 +40,9 @@ data class PreferredNameAssetSelector(
  * Xiaomi 15T - it is never offered as a "probably fine" fallback for any other device,
  * known or not.
  *
+ * A portable build with the game files inside ([embeddedMarker]) wins over both on every
+ * device: the light builds are unplayable until the user copies the PC game over by hand.
+ *
  * [requiredSubstrings] handles the fact that these three forks don't all encode the ABI
  * in the filename the same way (nfsu2/nfsmwpc do, e.g. "arm64-v8a"; nfsu1 doesn't, so pass
  * an empty list there).
@@ -48,12 +51,16 @@ class CortexA720FastAssetSelector(
     private val requiredSubstrings: List<String> = emptyList(),
     private val fastMarker: String = "a720-fast",
     private val safeMarker: String = "light",
+    private val embeddedMarker: String = "embedded",
 ) : AssetSelector {
     override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? {
         val candidates = assets.filter { asset ->
             asset.name.endsWith(".apk", ignoreCase = true) &&
                 requiredSubstrings.all { asset.name.contains(it, ignoreCase = true) }
         }
+        candidates.firstOrNull {
+            it.name.contains(embeddedMarker, ignoreCase = true) && !it.name.contains(fastMarker, ignoreCase = true)
+        }?.let { return it }
         val safe = candidates.firstOrNull {
             it.name.contains(safeMarker, ignoreCase = true) && !it.name.contains(fastMarker, ignoreCase = true)
         }
