@@ -35,6 +35,11 @@ APK-ассета из релиза:
 6. Сам лаунчер при запуске (не чаще раза в 6 часов) и по кнопке «Обновления» проверяет
    релизы `des1roer/free-launcher`, предлагает новую версию, скачивает и ставит её, а после
    обновления показывает, что нового.
+7. Кнопка «Удалить» в карточке удаляет игру через системный `PackageInstaller` (Android
+   просит подтверждение) и, если отмечено, папки игры в общей памяти
+   (`/storage/emulated/0/nfsu1`, `nfsu2`, `nfsmw`, `omw`), которые Android при удалении
+   приложения не трогает. Для этого лаунчер просит «Доступ ко всем файлам». Если игры уже
+   нет, а папка осталась, в карточке есть «Удалить файлы».
 
 ### Компоненты
 
@@ -105,6 +110,13 @@ classDiagram
     class LaunchHelper {
         +launch(context, packageId)
     }
+    class PackageRemover {
+        +uninstall(packageId, entryId)
+    }
+    class GameDataStore {
+        +existing(entry) List~GameDataDir~
+        +delete(entry) List~String~
+    }
 
     MainActivity --> MainScreen
     MainScreen --> CatalogViewModel
@@ -121,6 +133,9 @@ classDiagram
     CatalogViewModel --> ApkDownloader
     CatalogViewModel --> ApkInstaller
     CatalogViewModel --> LaunchHelper
+    CatalogViewModel --> PackageRemover
+    CatalogViewModel --> GameDataStore
+    PackageRemover ..> InstallResultReceiver : результат удаления
     SelfUpdateViewModel --> SelfUpdater
     SelfUpdateViewModel --> ApkDownloader
     SelfUpdateViewModel --> ApkInstaller
@@ -191,6 +206,11 @@ stateDiagram-v2
     Installing --> Error: отказ или ошибка установки
     Error --> Checking: «Повторить»
     UpToDate --> UpToDate: «Играть» запускает игру
+    UpToDate --> Deleting: «Удалить»
+    UpdateAvailable --> Deleting: «Удалить»
+    NotInstalled --> Deleting: «Удалить файлы»
+    Deleting --> Checking: приложение и файлы удалены или удаление отменено
+    Deleting --> Error: не удалось удалить
 ```
 
 ### Выбор APK для портов NFS

@@ -1,6 +1,8 @@
 package io.github.des1roer.freelauncher.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,6 +11,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,6 +22,7 @@ fun CatalogEntryCard(
     model: EntryUiModel,
     onPrimaryAction: () -> Unit,
     onGrantInstallPermission: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     ElevatedCard(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -38,6 +42,11 @@ fun CatalogEntryCard(
                     }
                 }
                 EntryState.Installing -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                EntryState.Deleting -> {
+                    Text("Удаление…")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 is EntryState.AwaitingInstallPermission -> {
                     Text("Нужно разрешение на установку из этого источника")
                     Spacer(modifier = Modifier.height(8.dp))
@@ -56,9 +65,20 @@ fun CatalogEntryCard(
                 is EntryState.Error -> "Повторить"
                 else -> null
             }
-            if (label != null) {
+            val busy = model.state is EntryState.Checking || model.state is EntryState.Downloading ||
+                model.state is EntryState.Installing || model.state is EntryState.Deleting
+            val deleteLabel = when {
+                busy -> null
+                model.installed -> "Удалить"
+                model.hasGameFiles -> "Удалить файлы"
+                else -> null
+            }
+            if (label != null || deleteLabel != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = onPrimaryAction) { Text(label) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (label != null) Button(onClick = onPrimaryAction) { Text(label) }
+                    if (deleteLabel != null) OutlinedButton(onClick = onDelete) { Text(deleteLabel) }
+                }
             }
         }
     }

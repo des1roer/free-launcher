@@ -7,4 +7,6 @@ data class CatalogEntry(
     val githubRepo: String,
     val packageId: String,
     val assetSelector: AssetSelector,
+    /** Folders the game keeps in the root of shared storage, which outlive its uninstall. */
+    val sharedDataDirs: List<String> = emptyList(),
 )

@@ -2,6 +2,7 @@ package io.github.des1roer.freelauncher.ui
 
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.github.ReleaseAsset
+import io.github.des1roer.freelauncher.install.GameDataDir
 import java.io.File
 
 sealed interface EntryState {
@@ -18,7 +19,20 @@ sealed interface EntryState {
     data class Downloading(val progress: Float) : EntryState
     data object Installing : EntryState
     data class AwaitingInstallPermission(val file: File, val tag: String) : EntryState
+    data object Deleting : EntryState
     data class Error(val message: String) : EntryState
 }
 
-data class EntryUiModel(val entry: CatalogEntry, val state: EntryState)
+data class EntryUiModel(
+    val entry: CatalogEntry,
+    val state: EntryState,
+    val installed: Boolean = false,
+    val hasGameFiles: Boolean = false,
+)
+
+/** [dataDirs] is null when the launcher has no access to shared storage and can't measure it. */
+data class DeleteRequest(
+    val entry: CatalogEntry,
+    val appInstalled: Boolean,
+    val dataDirs: List<GameDataDir>?,
+)

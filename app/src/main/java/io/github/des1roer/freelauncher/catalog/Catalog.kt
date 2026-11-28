@@ -22,6 +22,7 @@ object Catalog {
             displayName = "Need for Speed Underground 2",
             githubRepo = "nfsu2-recompiled",
             packageId = "com.nfsu2.androidevolved",
+            sharedDataDirs = listOf("nfsu2"),
             assetSelector = CortexA720FastAssetSelector(requiredSubstrings = listOf("arm64-v8a")),
         ),
         CatalogEntry(
@@ -29,6 +30,7 @@ object Catalog {
             displayName = "Need for Speed Underground",
             githubRepo = "nfsu1-recompiled",
             packageId = "com.nfsu1.androidevolved",
+            sharedDataDirs = listOf("nfsu1"),
             // This fork's release filenames don't encode the ABI (e.g. "NFSU1-light.apk"),
             // unlike nfsu2/nfsmwpc - only one ABI (arm64-v8a) is built at all, per its
             // build.gradle abiFilters, so no ABI substring filter is needed or possible.
@@ -39,6 +41,7 @@ object Catalog {
             displayName = "Need for Speed Most Wanted (2005)",
             githubRepo = "nfsmwpc-recompiled",
             packageId = "com.nfsmw.androidevolved",
+            sharedDataDirs = listOf("nfsmw"),
             assetSelector = CortexA720FastAssetSelector(requiredSubstrings = listOf("arm64-v8a")),
         ),
         CatalogEntry(
@@ -46,6 +49,7 @@ object Catalog {
             displayName = "OpenMW (Morrowind)",
             githubRepo = "OpenMW-Android",
             packageId = "com.ast.openmw",
+            sharedDataDirs = listOf("omw"),
             assetSelector = PreferredNameAssetSelector(
                 mustContainAll = listOf("release"),
                 preferredSubstrings = listOf("morrowind"),

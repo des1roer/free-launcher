@@ -1,20 +1,25 @@
 package io.github.des1roer.freelauncher.ui
 
 import android.app.Application
+import android.content.pm.PackageInstaller
+import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.des1roer.freelauncher.catalog.Catalog
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.catalog.DeviceProfile
 import io.github.des1roer.freelauncher.github.GitHubReleaseApi
+import io.github.des1roer.freelauncher.github.ReleaseAsset
 import io.github.des1roer.freelauncher.install.ApkDownloader
 import io.github.des1roer.freelauncher.install.ApkInstaller
 import io.github.des1roer.freelauncher.install.CatalogEventBus
+import io.github.des1roer.freelauncher.install.GameDataStore
 import io.github.des1roer.freelauncher.install.InstallOutcome
 import io.github.des1roer.freelauncher.install.InstalledTagStore
 import io.github.des1roer.freelauncher.install.LaunchHelper
 import io.github.des1roer.freelauncher.install.PackageInspector
-import io.github.des1roer.freelauncher.github.ReleaseAsset
+import io.github.des1roer.freelauncher.install.PackageRemover
+import io.github.des1roer.freelauncher.install.StorageAccess
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -32,11 +37,17 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     private val tagStore = InstalledTagStore(application)
     private val downloader = ApkDownloader(application.cacheDir)
     private val installer = ApkInstaller(application)
+    private val remover = PackageRemover(application)
+    private val dataStore = GameDataStore(Environment.getExternalStorageDirectory())
+    private val deleteFilesAfterUninstall = mutableMapOf<String, Boolean>()
 
     private val _entries = MutableStateFlow(
         Catalog.entries.map { EntryUiModel(it, EntryState.Checking) },
     )
     val entries: StateFlow<List<EntryUiModel>> = _entries.asStateFlow()
+
+    private val _deleteRequest = MutableStateFlow<DeleteRequest?>(null)
+    val deleteRequest: StateFlow<DeleteRequest?> = _deleteRequest.asStateFlow()
 
     init {
         refreshAll()
@@ -50,6 +61,17 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                     is InstallOutcome.Failure -> update(outcome.entryId) {
                         EntryState.Error("install failed (${outcome.status}): ${outcome.message}")
                     }
+                    is InstallOutcome.Uninstalled -> entryById(outcome.entryId)?.let { onUninstalled(it) }
+                    is InstallOutcome.UninstallFailure -> entryById(outcome.entryId)?.let { entry ->
+                        deleteFilesAfterUninstall.remove(entry.id)
+                        if (outcome.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                            refreshOne(entry)
+                        } else {
+                            update(entry.id) {
+                                EntryState.Error("Не удалось удалить (${outcome.status}): ${outcome.message}")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -62,12 +84,19 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     fun refreshOne(entry: CatalogEntry) {
         viewModelScope.launch {
             update(entry.id) { EntryState.Checking }
+            val installedPkg = inspector.installedVersion(entry.packageId)
+            val hasGameFiles = StorageAccess.granted(getApplication()) &&
+                withContext(Dispatchers.IO) { dataStore.hasData(entry) }
+            _entries.update { list ->
+                list.map {
+                    if (it.entry.id == entry.id) it.copy(installed = installedPkg != null, hasGameFiles = hasGameFiles) else it
+                }
+            }
             try {
                 val release = withContext(Dispatchers.IO) {
                     api.fetchLatestRelease(entry.githubOwner, entry.githubRepo)
                 }
                 val asset = entry.assetSelector.select(release.assets, DeviceProfile.current)
-                val installedPkg = inspector.installedVersion(entry.packageId)
                 val installedTag = tagStore.get(entry.id)
                 update(entry.id) {
                     when {
@@ -121,6 +150,52 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             update(entry.id) { EntryState.Installing }
             installer.install(file, entry.id, tag)
+        }
+    }
+
+    fun requestDelete(entry: CatalogEntry) {
+        viewModelScope.launch {
+            val appInstalled = inspector.installedVersion(entry.packageId) != null
+            val dirs = if (StorageAccess.granted(getApplication())) {
+                withContext(Dispatchers.IO) { dataStore.existing(entry) }
+            } else {
+                null
+            }
+            _deleteRequest.value = DeleteRequest(entry, appInstalled, dirs)
+        }
+    }
+
+    fun cancelDelete() {
+        _deleteRequest.value = null
+    }
+
+    fun confirmDelete(entry: CatalogEntry, withFiles: Boolean) {
+        _deleteRequest.value = null
+        if (withFiles && !StorageAccess.granted(getApplication())) {
+            update(entry.id) { EntryState.Error("Нет доступа к файлам — файлы игры не удалены") }
+            return
+        }
+        update(entry.id) { EntryState.Deleting }
+        if (inspector.installedVersion(entry.packageId) != null) {
+            deleteFilesAfterUninstall[entry.id] = withFiles
+            remover.uninstall(entry.packageId, entry.id)
+        } else {
+            viewModelScope.launch { finishDeletion(entry, withFiles) }
+        }
+    }
+
+    private fun onUninstalled(entry: CatalogEntry) {
+        tagStore.remove(entry.id)
+        val withFiles = deleteFilesAfterUninstall.remove(entry.id) ?: false
+        viewModelScope.launch { finishDeletion(entry, withFiles) }
+    }
+
+    private suspend fun finishDeletion(entry: CatalogEntry, withFiles: Boolean) {
+        val leftovers = if (withFiles) withContext(Dispatchers.IO) { dataStore.delete(entry) } else emptyList()
+        if (leftovers.isEmpty()) {
+            refreshOne(entry)
+        } else {
+            update(entry.id) { EntryState.Error("Не удалось удалить: ${leftovers.joinToString()}") }
         }
     }
 

@@ -20,4 +20,8 @@ class InstalledTagStore(context: Context) {
     fun set(entryId: String, tag: String) {
         prefs.edit { putString(entryId, tag) }
     }
+
+    fun remove(entryId: String) {
+        prefs.edit { remove(entryId) }
+    }
 }
