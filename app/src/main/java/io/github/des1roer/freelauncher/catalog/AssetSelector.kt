@@ -81,3 +81,13 @@ class CortexA720FastAssetSelector(
         }
     }
 }
+
+/**
+ * For a game whose APK, even packed, outgrows GitHub's 2 GiB asset limit and is published as a
+ * 7z split into volumes (`.7z.001`, `.7z.002`, ...): picks the first volume, the rest are found by
+ * [SplitArchive.volumes].
+ */
+data object SplitArchiveAssetSelector : AssetSelector {
+    override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? =
+        assets.firstOrNull { SplitArchive.isFirstVolume(it.name) }
+}

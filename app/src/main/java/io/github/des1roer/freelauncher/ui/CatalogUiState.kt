@@ -7,11 +7,12 @@ import java.io.File
 
 sealed interface EntryState {
     data object Checking : EntryState
-    data class NotInstalled(val latestTag: String, val asset: ReleaseAsset) : EntryState
+    /** [assets] is one APK or archive, or every volume of a split archive. */
+    data class NotInstalled(val latestTag: String, val assets: List<ReleaseAsset>) : EntryState
     data class UpdateAvailable(
         val installedVersionName: String,
         val latestTag: String,
-        val asset: ReleaseAsset,
+        val assets: List<ReleaseAsset>,
     ) : EntryState
     data class UpToDate(val installedVersionName: String) : EntryState
 
@@ -20,7 +21,7 @@ sealed interface EntryState {
     /** Streaming the APK out of a `.apk.7z` into the install session; [progress] in [0f, 1f]. */
     data class Unpacking(val progress: Float) : EntryState
     data object Installing : EntryState
-    data class AwaitingInstallPermission(val file: File, val tag: String) : EntryState
+    data class AwaitingInstallPermission(val files: List<File>, val tag: String) : EntryState
     data object Deleting : EntryState
     data class Error(val message: String) : EntryState
 }

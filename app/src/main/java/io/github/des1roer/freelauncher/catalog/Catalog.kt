@@ -64,5 +64,12 @@ object Catalog {
                 mustContainAll = listOf("arm64"),
             ),
         ),
+        CatalogEntry(
+            id = "iwdee",
+            displayName = "Icewind Dale: Enhanced Edition",
+            githubRepo = "iwd-gold",
+            packageId = "com.beamdog.icewinddale",
+            assetSelector = SplitArchiveAssetSelector,
+        ),
     )
 }

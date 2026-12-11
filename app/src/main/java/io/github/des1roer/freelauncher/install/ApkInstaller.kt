@@ -10,16 +10,21 @@ import java.util.Locale
 
 class ApkInstaller(private val context: Context) {
 
-    /** Blocking. Writes the APK (or the APK inside a `.7z`) into an install session and commits it. */
     @Throws(IOException::class)
-    fun install(file: File, entryId: String, tag: String, onUnpackProgress: (Float) -> Unit = {}) {
+    fun install(file: File, entryId: String, tag: String, onUnpackProgress: (Float) -> Unit = {}) =
+        install(listOf(file), entryId, tag, onUnpackProgress)
+
+    /** Blocking. Writes the APK (or the APK inside a `.7z`, possibly split into [files] volumes)
+     * into an install session and commits it. */
+    @Throws(IOException::class)
+    fun install(files: List<File>, entryId: String, tag: String, onUnpackProgress: (Float) -> Unit = {}) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             try {
-                if (ArchivedApk.isArchive(file)) {
-                    ArchivedApk.open(file).use { apk ->
+                if (ArchivedApk.isArchive(files.first())) {
+                    ArchivedApk.open(files).use { apk ->
                         requireFreeSpace(apk.size)
                         session.openWrite("apk", 0, apk.size).use { output ->
                             apk.copyTo(output) { written, total -> onUnpackProgress(written.toFloat() / total) }
@@ -27,6 +32,7 @@ class ApkInstaller(private val context: Context) {
                         }
                     }
                 } else {
+                    val file = files.single()
                     file.inputStream().use { input ->
                         session.openWrite("apk", 0, file.length()).use { output ->
                             input.copyTo(output)
@@ -36,7 +42,7 @@ class ApkInstaller(private val context: Context) {
                 }
             } catch (e: IOException) {
                 session.abandon()
-                file.delete()
+                files.forEach(File::delete)
                 throw e
             }
 
@@ -53,7 +59,7 @@ class ApkInstaller(private val context: Context) {
             )
             session.commit(pendingIntent.intentSender)
         }
-        file.delete()
+        files.forEach(File::delete)
     }
 
     private fun requireFreeSpace(apkBytes: Long) {

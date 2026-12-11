@@ -61,6 +61,18 @@
 - **Не проверено**: примет ли Android APK 3,3 ГБ (POCO Pad не был подключён). До проверки релиз 0.6.0 не выпускать —
   иначе лаунчеры 0.5.0 сами обновятся и MW вместо light получит ошибку, если установка не пройдёт.
 
+## 2026-12-11 — Icewind Dale (ветка `feature/icewind-dale`, PR)
+
+- Каталог: `iwdee` → `des1roer/iwd-gold` (публичный), пакет `com.beamdog.icewinddale`, `SplitArchiveAssetSelector`.
+- Релиз `v2.6.6.13-gold`: APK 2 709 469 959 байт (SHA-256 `41d83ebf…`) в 7z из двух томов `.7z.001`/`.7z.002`
+  (2,5 ГБ — LZMA2 почти не сжимает, в один ассет < 2 ГБ не влезает).
+- `SplitArchive.volumes` собирает тома, `ApkDownloader.downloadAll` качает их с общим прогрессом,
+  `ArchivedApk.open(volumes)` читает через `MultiReadOnlySeekableByteChannel`. Реальные тома распакованы на ПК
+  commons-compress 1.28 — SHA-256 совпал с исходным APK.
+- **Не проверено на устройстве.** На POCO Pad игра стоит с подписью AOSP testkey, APK из релиза подписан `iwd-mod.jks` —
+  обновление поверх упадёт с INSTALL_FAILED_UPDATE_INCOMPATIBLE (после скачивания 2,5 ГБ).
+- Место на устройстве: тома 2,5 ГБ + APK 2,7 ГБ на пике, после первого запуска игра распаковывает OBB (~3 ГБ).
+
 ## Не сделано / не проверено
 
 - **Автообновление на устройстве не проверено.** Шаг: разблокировать POCO Pad, открыть Free Launcher (0.2.9) →
