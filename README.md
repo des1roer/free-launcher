@@ -17,6 +17,9 @@ APK, запускает установленную игру — без Google Pl
 - Need for Speed Most Wanted (2005)
 - OpenMW (Morrowind)
 - DevilutionX (Diablo)
+- Baldur's Gate: Enhanced Edition
+- Baldur's Gate II: Enhanced Edition
+- Icewind Dale: Enhanced Edition
 
 Формат записи:
 

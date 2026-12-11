@@ -45,6 +45,24 @@
       "repo": "https://github.com/des1roer/DevilutionX",
       "package": "org.diasurgical.devilutionx",
       "assets": { "selector": "preferred", "mustContain": ["arm64"] }
+    },
+    {
+      "id": "bg2ee",
+      "name": "Baldur's Gate II: Enhanced Edition",
+      "repo": "https://github.com/des1roer/bg2ee-android",
+      "package": "com.beamdog.baldursgateiienhancededition"
+    },
+    {
+      "id": "bgee",
+      "name": "Baldur's Gate: Enhanced Edition",
+      "repo": "https://github.com/des1roer/bgee-android",
+      "package": "com.beamdog.baldursgateenhancededition"
+    },
+    {
+      "id": "iwdee",
+      "name": "Icewind Dale: Enhanced Edition",
+      "repo": "https://github.com/des1roer/iwd-gold",
+      "package": "com.beamdog.icewinddale"
     }
   ]
 }
