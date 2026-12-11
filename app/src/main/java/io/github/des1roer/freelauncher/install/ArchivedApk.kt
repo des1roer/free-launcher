@@ -5,8 +5,10 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.utils.MultiReadOnlySeekableByteChannel
 
-/** The single APK inside a `.apk.7z` release asset, streamed out without unpacking it to disk. */
+/** The single APK inside a `.apk.7z` release asset (or a 7z split into `.7z.001`, `.7z.002`, ...
+ * volumes), streamed out without unpacking it to disk. */
 class ArchivedApk private constructor(
     private val archive: SevenZFile,
     val name: String,
@@ -29,14 +31,25 @@ class ArchivedApk private constructor(
     override fun close() = archive.close()
 
     companion object {
-        fun isArchive(file: File): Boolean = file.name.endsWith(".7z", ignoreCase = true)
+        private val ARCHIVE_NAME = Regex("""\.7z(\.001)?$""", RegexOption.IGNORE_CASE)
+
+        fun isArchive(file: File): Boolean = ARCHIVE_NAME.containsMatchIn(file.name)
 
         @Throws(IOException::class)
-        fun open(file: File): ArchivedApk {
-            val archive = SevenZFile.builder().setFile(file).get()
+        fun open(file: File): ArchivedApk = open(listOf(file))
+
+        /** [volumes] are the parts of one archive in order; a plain archive is a single volume. */
+        @Throws(IOException::class)
+        fun open(volumes: List<File>): ArchivedApk {
+            val builder = SevenZFile.builder()
+            val archive = if (volumes.size == 1) {
+                builder.setFile(volumes.single()).get()
+            } else {
+                builder.setSeekableByteChannel(MultiReadOnlySeekableByteChannel.forFiles(*volumes.toTypedArray())).get()
+            }
             try {
                 while (true) {
-                    val entry = archive.nextEntry ?: throw IOException("No APK inside ${file.name}")
+                    val entry = archive.nextEntry ?: throw IOException("No APK inside ${volumes.first().name}")
                     if (!entry.isDirectory && entry.name.endsWith(".apk", ignoreCase = true)) {
                         return ArchivedApk(archive, entry.name, entry.size)
                     }

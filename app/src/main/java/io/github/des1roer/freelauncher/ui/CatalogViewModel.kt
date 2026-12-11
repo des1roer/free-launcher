@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.des1roer.freelauncher.catalog.Catalog
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.catalog.DeviceProfile
+import io.github.des1roer.freelauncher.catalog.SplitArchive
 import io.github.des1roer.freelauncher.github.GitHubReleaseApi
 import io.github.des1roer.freelauncher.github.ReleaseAsset
 import io.github.des1roer.freelauncher.install.ApkDownloader
@@ -97,14 +98,15 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                 val release = withContext(Dispatchers.IO) {
                     api.fetchLatestRelease(entry.githubOwner, entry.githubRepo)
                 }
-                val asset = entry.assetSelector.select(release.assets, DeviceProfile.current)
+                val assets = entry.assetSelector.select(release.assets, DeviceProfile.current)
+                    ?.let { SplitArchive.volumes(it, release.assets) }
                 val installedTag = tagStore.get(entry.id)
                 update(entry.id) {
                     when {
-                        asset == null -> EntryState.Error("No compatible asset in ${release.tagName}")
-                        installedPkg == null -> EntryState.NotInstalled(release.tagName, asset)
+                        assets == null -> EntryState.Error("No compatible asset in ${release.tagName}")
+                        installedPkg == null -> EntryState.NotInstalled(release.tagName, assets)
                         installedTag == release.tagName -> EntryState.UpToDate(installedPkg.versionName)
-                        else -> EntryState.UpdateAvailable(installedPkg.versionName, release.tagName, asset)
+                        else -> EntryState.UpdateAvailable(installedPkg.versionName, release.tagName, assets)
                     }
                 }
             } catch (e: IOException) {
@@ -116,19 +118,19 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     fun onPrimaryAction(entry: CatalogEntry) {
         when (val state = currentState(entry.id)) {
             is EntryState.UpToDate -> LaunchHelper.launch(getApplication<Application>(), entry.packageId)
-            is EntryState.NotInstalled -> startInstall(entry, state.asset, state.latestTag)
-            is EntryState.UpdateAvailable -> startInstall(entry, state.asset, state.latestTag)
+            is EntryState.NotInstalled -> startInstall(entry, state.assets, state.latestTag)
+            is EntryState.UpdateAvailable -> startInstall(entry, state.assets, state.latestTag)
             is EntryState.Error -> refreshOne(entry)
             else -> Unit
         }
     }
 
-    private fun startInstall(entry: CatalogEntry, asset: ReleaseAsset, tag: String) {
+    private fun startInstall(entry: CatalogEntry, assets: List<ReleaseAsset>, tag: String) {
         viewModelScope.launch {
             update(entry.id) { EntryState.Downloading(0f) }
             var shownPercent = -1
-            val file = try {
-                downloader.download(asset) { read, total ->
+            val files = try {
+                downloader.downloadAll(assets) { read, total ->
                     val percent = if (total > 0) (read * 100 / total).toInt() else -1
                     if (percent != shownPercent) {
                         shownPercent = percent
@@ -142,23 +144,23 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
 
             val application = getApplication<Application>()
             if (!application.packageManager.canRequestPackageInstalls()) {
-                update(entry.id) { EntryState.AwaitingInstallPermission(file, tag) }
+                update(entry.id) { EntryState.AwaitingInstallPermission(files, tag) }
                 return@launch
             }
-            installDownloaded(entry, file, tag)
+            installDownloaded(entry, files, tag)
         }
     }
 
-    fun resumeAfterInstallPermission(entry: CatalogEntry, file: File, tag: String) {
-        viewModelScope.launch { installDownloaded(entry, file, tag) }
+    fun resumeAfterInstallPermission(entry: CatalogEntry, files: List<File>, tag: String) {
+        viewModelScope.launch { installDownloaded(entry, files, tag) }
     }
 
-    private suspend fun installDownloaded(entry: CatalogEntry, file: File, tag: String) {
-        update(entry.id) { if (ArchivedApk.isArchive(file)) EntryState.Unpacking(0f) else EntryState.Installing }
+    private suspend fun installDownloaded(entry: CatalogEntry, files: List<File>, tag: String) {
+        update(entry.id) { if (ArchivedApk.isArchive(files.first())) EntryState.Unpacking(0f) else EntryState.Installing }
         var shownPercent = 0
         try {
             withContext(Dispatchers.IO) {
-                installer.install(file, entry.id, tag) { progress ->
+                installer.install(files, entry.id, tag) { progress ->
                     val percent = (progress * 100).toInt()
                     if (percent != shownPercent) {
                         shownPercent = percent

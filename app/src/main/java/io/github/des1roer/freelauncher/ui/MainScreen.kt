@@ -61,7 +61,7 @@ fun MainScreen(
                         val state = model.state
                         if (state is EntryState.AwaitingInstallPermission) {
                             onRequestInstallPermission {
-                                viewModel.resumeAfterInstallPermission(model.entry, state.file, state.tag)
+                                viewModel.resumeAfterInstallPermission(model.entry, state.files, state.tag)
                             }
                         }
                     },

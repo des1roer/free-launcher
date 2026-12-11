@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.des1roer.freelauncher.github.ReleaseAsset
 
 @Composable
 fun CatalogEntryCard(
@@ -31,9 +32,9 @@ fun CatalogEntryCard(
 
             when (val state = model.state) {
                 EntryState.Checking -> Text("Проверка…")
-                is EntryState.NotInstalled -> Text("Доступно: ${state.latestTag}${sizeSuffix(state.asset.sizeBytes)}")
+                is EntryState.NotInstalled -> Text("Доступно: ${state.latestTag}${sizeSuffix(state.assets)}")
                 is EntryState.UpdateAvailable ->
-                    Text("${state.installedVersionName} → ${state.latestTag}${sizeSuffix(state.asset.sizeBytes)}")
+                    Text("${state.installedVersionName} → ${state.latestTag}${sizeSuffix(state.assets)}")
                 is EntryState.UpToDate -> Text("Установлено: ${state.installedVersionName}")
                 is EntryState.Downloading -> {
                     Text(if (state.progress >= 0f) "Загрузка… ${(state.progress * 100).toInt()}%" else "Загрузка…")
@@ -97,4 +98,7 @@ fun CatalogEntryCard(
     }
 }
 
-private fun sizeSuffix(bytes: Long): String = if (bytes > 0) " · ${formatSize(bytes)}" else ""
+private fun sizeSuffix(assets: List<ReleaseAsset>): String {
+    val bytes = assets.sumOf { it.sizeBytes }
+    return if (assets.all { it.sizeBytes > 0 }) " · ${formatSize(bytes)}" else ""
+}

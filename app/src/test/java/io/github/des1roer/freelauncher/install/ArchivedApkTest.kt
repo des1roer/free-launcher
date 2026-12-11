@@ -57,6 +57,25 @@ class ArchivedApkTest {
         assertEquals(apk.size.toLong(), lastProgress)
     }
 
+    @Test
+    fun `streams the apk out of an archive split into volumes`() {
+        val apk = Random(7).nextBytes(2 * 1024 * 1024 + 5)
+        val bytes = sevenZip("whole.7z", "IcewindDaleEE.apk" to apk).readBytes()
+        val cut = bytes.size / 2
+        val volumes = listOf(
+            File(dir, "game.7z.001").apply { writeBytes(bytes.copyOfRange(0, cut)) },
+            File(dir, "game.7z.002").apply { writeBytes(bytes.copyOfRange(cut, bytes.size)) },
+        )
+
+        val out = ByteArrayOutputStream()
+        ArchivedApk.open(volumes).use {
+            assertEquals("IcewindDaleEE.apk", it.name)
+            it.copyTo(out) { _, _ -> }
+        }
+
+        assertArrayEquals(apk, out.toByteArray())
+    }
+
     @Test(expected = IOException::class)
     fun `archive without an apk is rejected`() {
         ArchivedApk.open(sevenZip("data.7z", "readme.txt" to "no apk here".toByteArray()))
@@ -65,6 +84,8 @@ class ArchivedApkTest {
     @Test
     fun `only 7z assets are treated as archives`() {
         assertTrue(ArchivedApk.isArchive(File("NFSMWPC-AndroidEvolved-0.1.17-arm64-v8a.apk.7z")))
+        assertTrue(ArchivedApk.isArchive(File("IcewindDaleEE_2.6.6.13_gold.7z.001")))
+        assertFalse(ArchivedApk.isArchive(File("IcewindDaleEE_2.6.6.13_gold.7z.002")))
         assertFalse(ArchivedApk.isArchive(File("NFSU1-embedded.apk")))
     }
 }

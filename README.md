@@ -16,6 +16,7 @@ APK-ассета из релиза:
 - Need for Speed Most Wanted (2005)
 - OpenMW (Morrowind)
 - DevilutionX (Diablo)
+- Icewind Dale: Enhanced Edition (сборка с меню читов из [iwd-gold](https://github.com/des1roer/iwd-gold))
 
 Добавить новую игру — это одна запись в `Catalog.kt` и, при нестандартном именовании
 релизных файлов, один новый `AssetSelector`.
@@ -25,12 +26,14 @@ APK-ассета из релиза:
 1. `GitHubReleaseApi` запрашивает последний релиз репозитория игры на GitHub.
 2. `AssetSelector` выбирает подходящий APK-ассет из релиза: сборка со встроенными
    файлами игры — `*embedded*.apk` или, если APK больше лимита GitHub в 2 ГБ (NFS Most
-   Wanted, 3,3 ГБ), `.apk.7z`; иначе — сборка без данных с учётом ABI/CPU-профиля
+   Wanted, 3,3 ГБ), `.apk.7z`, а если и архив не влезает (Icewind Dale, 2,5 ГБ), — 7z,
+   разбитый на тома `.7z.001`, `.7z.002`, … (`SplitArchive` находит все тома); иначе — сборка без данных с учётом ABI/CPU-профиля
    устройства (см. `DeviceProfile`).
 3. `ApkDownloader` скачивает APK, `ApkInstaller` ставит его через `PackageInstaller`.
    APK из `.apk.7z` (`ArchivedApk`, Apache Commons Compress) распаковывается потоком
    прямо в сессию установки, без промежуточного файла: на пике нужно место под архив и
-   под сам APK. Перед распаковкой проверяется свободное место.
+   под сам APK. Тома скачиваются по очереди и читаются как один архив
+   (`MultiReadOnlySeekableByteChannel`), без склейки на диске. Перед распаковкой проверяется свободное место.
 4. `InstalledTagStore` запоминает (в `SharedPreferences`) тег установленного релиза для
    каждой игры, чтобы при следующем запуске можно было понять, вышло ли обновление —
    `versionName` самой игры для этого не годится, т.к. не все порты синхронизируют его
