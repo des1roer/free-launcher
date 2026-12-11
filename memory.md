@@ -18,8 +18,8 @@
   В отличие от NFSU2 ставит APK сам, а не открывает браузер.
 - **README**: описание, как работает, UML (Mermaid) — коммит пользователя `60e06b2 uml`.
 - **GitHub Pages**: `index.html` + `.nojekyll` в корне `main`, https://des1roer.github.io/free-launcher/ —
-  кнопка ведёт на `releases/latest/download/free-launcher-<версия>.apk`. **Имя APK содержит версию — при
-  каждом релизе обновлять версию и ссылку в `index.html`.**
+  кнопка ведёт на `releases/latest/download/free-launcher.apk` (с 2026-12-11 в каждом релизе есть копия APK под
+  этим именем, версию страница берёт из API).
 - **Описание репо**: Website = ссылка на Pages, она же в description.
 - **Релизы**: v0.2.0, v0.3.0 (embedded-сборки, удаление Fallout 2), **v0.4.0 — текущий latest**
   (автообновление). Все подписаны одним ключом (SHA-256 `5100506536945d57…2866e6e`, см. автопамять
@@ -93,9 +93,11 @@
 # подпись/версия
 BT=$(ls -d C:/Android/Sdk/build-tools/* | sort -V | tail -1)
 "$BT/apksigner.bat" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep SHA-256
-# релиз: поднять versionCode/versionName в app/build.gradle.kts и версию+ссылку в index.html, затем
-git tag vX.Y.Z && git push origin main vX.Y.Z
-gh release create vX.Y.Z free-launcher-X.Y.Z.apk --title "Free Launcher X.Y.Z" --notes-file notes.md --verify-tag
+# релиз делает .github/workflows/release.yml: каждый push в main, где менялся код (app/, gradle), поднимает
+# minor от последнего тега, собирает с подписью из секретов RELEASE_*, сверяет сертификат и публикует vX.Y.Z
+# (free-launcher-X.Y.Z.apk + free-launcher.apk). Ручной запуск с patch/major:
+gh workflow run release -R des1roer/free-launcher -f bump=patch
+# версия в app/build.gradle.kts (0.5.0) — только значение по умолчанию для локальных сборок
 
 # adb (Git Bash: обязательно MSYS_NO_PATHCONV=1, иначе пути /storage/... ломаются)
 export MSYS_NO_PATHCONV=1

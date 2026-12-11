@@ -11,6 +11,8 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+fun signingValue(key: String, env: String): String? = System.getenv(env) ?: keystoreProperties.getProperty(key)
+
 android {
     namespace = "io.github.des1roer.freelauncher"
     compileSdk = 36
@@ -19,8 +21,8 @@ android {
         applicationId = "io.github.des1roer.freelauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = (findProperty("launcherVersionCode") as String?)?.toInt() ?: 5
+        versionName = findProperty("launcherVersionName") as String? ?: "0.5.0"
     }
 
     buildFeatures {
@@ -28,12 +30,13 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.getProperty("storeFile") != null) {
+        val releaseStoreFile = signingValue("storeFile", "RELEASE_STORE_FILE")
+        if (releaseStoreFile != null) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "RELEASE_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "RELEASE_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "RELEASE_KEY_PASSWORD")
             }
         }
     }
