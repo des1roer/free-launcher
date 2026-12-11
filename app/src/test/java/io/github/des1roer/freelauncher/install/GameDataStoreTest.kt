@@ -1,6 +1,5 @@
 package io.github.des1roer.freelauncher.install
 
-import io.github.des1roer.freelauncher.catalog.Catalog
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.catalog.PreferredNameAssetSelector
 import java.io.File
@@ -31,13 +30,6 @@ class GameDataStoreTest {
 
     private fun file(path: String, bytes: Int): File =
         File(root, path).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(bytes)) }
-
-    @Test
-    fun `catalog data folders are plain names directly under shared storage`() {
-        val names = Catalog.entries.flatMap { it.sharedDataDirs }
-        assertTrue(names.isNotEmpty())
-        names.forEach { assertTrue(it, Regex("[A-Za-z0-9_-]+").matches(it)) }
-    }
 
     @Test
     fun `measures every file inside the game folder`() {

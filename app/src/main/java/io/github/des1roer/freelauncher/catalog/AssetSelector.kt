@@ -49,7 +49,7 @@ data class PreferredNameAssetSelector(
  * in the filename the same way (nfsu2/nfsmwpc do, e.g. "arm64-v8a"; nfsu1 doesn't, so pass
  * an empty list there).
  */
-class CortexA720FastAssetSelector(
+data class CortexA720FastAssetSelector(
     private val requiredSubstrings: List<String> = emptyList(),
     private val fastMarker: String = "a720-fast",
     private val safeMarker: String = "light",
@@ -83,11 +83,36 @@ class CortexA720FastAssetSelector(
 }
 
 /**
- * For a game whose APK, even packed, outgrows GitHub's 2 GiB asset limit and is published as a
- * 7z split into volumes (`.7z.001`, `.7z.002`, ...): picks the first volume, the rest are found by
- * [SplitArchive.volumes].
+ * Default for catalog games: installs whatever the release ships - an `.apk`, an APK packed as
+ * `.7z`, or a 7z split into `.7z.001`, `.7z.002`, ... volumes (the rest are found by
+ * [SplitArchive.volumes]). A match of [prefer] wins, then archives (they usually carry the game
+ * data that doesn't fit in a plain APK), then an arm64 build; other ABIs are never picked.
  */
-data object SplitArchiveAssetSelector : AssetSelector {
-    override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? =
-        assets.firstOrNull { SplitArchive.isFirstVolume(it.name) }
+data class AutoAssetSelector(
+    val mustContain: List<String> = emptyList(),
+    val prefer: List<String> = emptyList(),
+) : AssetSelector {
+    override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? {
+        val candidates = assets.filter { asset ->
+            installable(asset.name) &&
+                mustContain.all { asset.name.contains(it, ignoreCase = true) } &&
+                FOREIGN_ABIS.none { asset.name.contains(it, ignoreCase = true) }
+        }
+        for (preferred in prefer) {
+            candidates.firstOrNull { it.name.contains(preferred, ignoreCase = true) }?.let { return it }
+        }
+        return candidates.sortedWith(
+            compareBy<ReleaseAsset> { if (it.name.endsWith(".apk", ignoreCase = true)) 1 else 0 }
+                .thenBy { if (it.name.contains("arm64", ignoreCase = true)) 0 else 1 },
+        ).firstOrNull()
+    }
+
+    private fun installable(name: String): Boolean =
+        name.endsWith(".apk", ignoreCase = true) ||
+            name.endsWith(".7z", ignoreCase = true) ||
+            SplitArchive.isFirstVolume(name)
+
+    private companion object {
+        val FOREIGN_ABIS = listOf("armeabi-v7a", "x86")
+    }
 }

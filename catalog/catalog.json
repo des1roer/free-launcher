@@ -1,0 +1,50 @@
+{
+  "games": [
+    {
+      "id": "vcmi",
+      "name": "VCMI (Герои Меча и Магии III)",
+      "repo": "https://github.com/des1roer/vcmi",
+      "package": "is.xyz.vcmi",
+      "assets": { "selector": "preferred", "mustContain": ["arm64-v8a"], "prefer": ["bundled-h3data"] }
+    },
+    {
+      "id": "nfsu2",
+      "name": "Need for Speed Underground 2",
+      "repo": "https://github.com/des1roer/nfsu2-recompiled",
+      "package": "com.nfsu2.androidevolved",
+      "sharedDataDirs": ["nfsu2"],
+      "assets": { "selector": "cortex-a720", "mustContain": ["arm64-v8a"] }
+    },
+    {
+      "id": "nfsu1",
+      "name": "Need for Speed Underground",
+      "repo": "https://github.com/des1roer/nfsu1-recompiled",
+      "package": "com.nfsu1.androidevolved",
+      "sharedDataDirs": ["nfsu1"],
+      "assets": { "selector": "cortex-a720" }
+    },
+    {
+      "id": "nfsmwpc",
+      "name": "Need for Speed Most Wanted (2005)",
+      "repo": "https://github.com/des1roer/nfsmwpc-recompiled",
+      "package": "com.nfsmw.androidevolved",
+      "sharedDataDirs": ["nfsmw"],
+      "assets": { "selector": "cortex-a720", "mustContain": ["arm64-v8a"] }
+    },
+    {
+      "id": "openmw",
+      "name": "OpenMW (Morrowind)",
+      "repo": "https://github.com/des1roer/OpenMW-Android",
+      "package": "com.ast.openmw",
+      "sharedDataDirs": ["omw"],
+      "assets": { "selector": "preferred", "mustContain": ["release"], "prefer": ["morrowind"] }
+    },
+    {
+      "id": "devilutionx",
+      "name": "DevilutionX (Diablo)",
+      "repo": "https://github.com/des1roer/DevilutionX",
+      "package": "org.diasurgical.devilutionx",
+      "assets": { "selector": "preferred", "mustContain": ["arm64"] }
+    }
+  ]
+}

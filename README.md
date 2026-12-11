@@ -6,9 +6,10 @@ APK, запускает установленную игру — без Google Pl
 
 ## Каталог
 
-Список игр зашит в коде ([`Catalog.kt`](app/src/main/java/io/github/des1roer/freelauncher/catalog/Catalog.kt)),
-для каждой игры указан GitHub-репозиторий, Android `packageId` и правило выбора нужного
-APK-ассета из релиза:
+Список игр лежит в [`catalog/catalog.json`](catalog/catalog.json). Лаунчер при запуске скачивает его
+из `main` (raw.githubusercontent.com), запоминает и показывает; без сети — последнюю скачанную копию
+или ту, что встроена в APK при сборке. Чтобы добавить игру, достаточно закоммитить запись в
+`catalog.json` — новая версия лаунчера для этого не нужна.
 
 - VCMI (Герои Меча и Магии III)
 - Need for Speed Underground
@@ -16,17 +17,40 @@ APK-ассета из релиза:
 - Need for Speed Most Wanted (2005)
 - OpenMW (Morrowind)
 - DevilutionX (Diablo)
-- Icewind Dale: Enhanced Edition (сборка с меню читов из [iwd-gold](https://github.com/des1roer/iwd-gold))
 
-Добавить новую игру — это одна запись в `Catalog.kt` и, при нестандартном именовании
-релизных файлов, один новый `AssetSelector`.
+Формат записи:
+
+```json
+{
+  "id": "devilutionx",
+  "name": "DevilutionX (Diablo)",
+  "repo": "https://github.com/des1roer/DevilutionX",
+  "package": "org.diasurgical.devilutionx",
+  "sharedDataDirs": [],
+  "assets": { "selector": "auto", "mustContain": ["arm64"], "prefer": [] }
+}
+```
+
+- `id`, `name`, `repo` (ссылка на GitHub или `owner/repo`), `package` — обязательны.
+- `sharedDataDirs` — папки игры в корне общей памяти, которые «Удалить» стирает вместе с игрой;
+  только простые имена (`[A-Za-z0-9_-]+`).
+- `assets` можно не указывать. `selector`:
+  - `auto` (по умолчанию) — ставит то, что есть в последнем релизе: `.apk`, APK в `.7z` или 7z,
+    разбитый на тома `.7z.001`, `.7z.002`, …; архив предпочитается обычному APK, arm64 — прочим
+    сборкам, `armeabi-v7a`/`x86` не берутся никогда;
+  - `preferred` — только `.apk`, с фильтром `mustContain` и приоритетом `prefer`;
+  - `cortex-a720` — правило NFS-портов (embedded/`.apk.7z`, light, a720-fast для Xiaomi 15T).
+
+  `mustContain` — подстроки, которые обязаны быть в имени файла, `prefer` — подстроки по приоритету.
+- Запись с ошибкой (нет поля, неизвестный `selector`, повтор `id`, плохое имя папки) пропускается,
+  остальные игры работают.
 
 ## Как это работает
 
 1. `GitHubReleaseApi` запрашивает последний релиз репозитория игры на GitHub.
 2. `AssetSelector` выбирает подходящий APK-ассет из релиза: сборка со встроенными
    файлами игры — `*embedded*.apk` или, если APK больше лимита GitHub в 2 ГБ (NFS Most
-   Wanted, 3,3 ГБ), `.apk.7z`, а если и архив не влезает (Icewind Dale, 2,5 ГБ), — 7z,
+   Wanted, 3,3 ГБ), `.apk.7z`, а если и архив не влезает в 2 ГБ, — 7z,
    разбитый на тома `.7z.001`, `.7z.002`, … (`SplitArchive` находит все тома); иначе — сборка без данных с учётом ABI/CPU-профиля
    устройства (см. `DeviceProfile`).
 3. `ApkDownloader` скачивает APK, `ApkInstaller` ставит его через `PackageInstaller`.
@@ -70,8 +94,9 @@ classDiagram
         +startUpdate(tag, apk)
         +closeWhatsNew()
     }
-    class Catalog {
-        +entries List~CatalogEntry~
+    class CatalogSource {
+        +local() List~CatalogEntry~
+        +fetchRemote() List~CatalogEntry~
     }
     class CatalogEntry {
         +id
@@ -128,8 +153,8 @@ classDiagram
     MainActivity --> MainScreen
     MainScreen --> CatalogViewModel
     MainScreen --> SelfUpdateViewModel
-    CatalogViewModel --> Catalog
-    Catalog *-- CatalogEntry
+    CatalogViewModel --> CatalogSource
+    CatalogSource ..> CatalogEntry : catalog.json
     CatalogEntry --> AssetSelector
     AssetSelector <|.. PreferredNameAssetSelector
     AssetSelector <|.. CortexA720FastAssetSelector

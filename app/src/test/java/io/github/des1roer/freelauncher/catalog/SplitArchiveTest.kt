@@ -2,7 +2,6 @@ package io.github.des1roer.freelauncher.catalog
 
 import io.github.des1roer.freelauncher.github.ReleaseAsset
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SplitArchiveTest {
@@ -11,17 +10,6 @@ class SplitArchiveTest {
 
     private val first = asset("IcewindDaleEE_2.6.6.13_gold.7z.001")
     private val second = asset("IcewindDaleEE_2.6.6.13_gold.7z.002")
-
-    @Test
-    fun `selector takes the first volume whatever the release order`() {
-        val assets = listOf(second, asset("notes.txt"), first)
-        assertEquals(first, SplitArchiveAssetSelector.select(assets, KnownDevice.POCO_PAD))
-    }
-
-    @Test
-    fun `selector ignores releases without a split archive`() {
-        assertNull(SplitArchiveAssetSelector.select(listOf(asset("game.apk"), asset("game.apk.7z")), KnownDevice.OTHER))
-    }
 
     @Test
     fun `volumes are collected in order`() {
