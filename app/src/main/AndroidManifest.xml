@@ -14,12 +14,10 @@
 
     <!-- Required since API 30 for getPackageInfo()/getLaunchIntentForPackage() on other apps -->
     <queries>
-        <package android:name="is.xyz.vcmi" />
-        <package android:name="com.nfsu2.androidevolved" />
-        <package android:name="com.nfsu1.androidevolved" />
-        <package android:name="com.nfsmw.androidevolved" />
-        <package android:name="com.ast.openmw" />
-        <package android:name="org.diasurgical.devilutionx" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

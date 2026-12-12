@@ -5,8 +5,8 @@ import android.content.pm.PackageInstaller
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.des1roer.freelauncher.catalog.Catalog
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
+import io.github.des1roer.freelauncher.catalog.CatalogSource
 import io.github.des1roer.freelauncher.catalog.DeviceProfile
 import io.github.des1roer.freelauncher.catalog.SplitArchive
 import io.github.des1roer.freelauncher.github.GitHubReleaseApi
@@ -42,9 +42,11 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     private val remover = PackageRemover(application)
     private val dataStore = GameDataStore(Environment.getExternalStorageDirectory())
     private val deleteFilesAfterUninstall = mutableMapOf<String, Boolean>()
+    private val catalogSource = CatalogSource(application)
+    private var catalog: List<CatalogEntry> = catalogSource.local()
 
     private val _entries = MutableStateFlow(
-        Catalog.entries.map { EntryUiModel(it, EntryState.Checking) },
+        catalog.map { EntryUiModel(it, EntryState.Checking) },
     )
     val entries: StateFlow<List<EntryUiModel>> = _entries.asStateFlow()
 
@@ -53,6 +55,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         refreshAll()
+        viewModelScope.launch { loadRemoteCatalog() }
         viewModelScope.launch {
             CatalogEventBus.events.collect { outcome ->
                 when (outcome) {
@@ -80,7 +83,22 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshAll() {
-        Catalog.entries.forEach(::refreshOne)
+        catalog.forEach(::refreshOne)
+    }
+
+    private suspend fun loadRemoteCatalog() {
+        val remote = try {
+            withContext(Dispatchers.IO) { catalogSource.fetchRemote() }
+        } catch (e: IOException) {
+            return
+        }
+        if (remote == catalog) return
+        val previous = catalog
+        catalog = remote
+        _entries.update { models ->
+            remote.map { entry -> models.firstOrNull { it.entry == entry } ?: EntryUiModel(entry, EntryState.Checking) }
+        }
+        remote.filter { it !in previous }.forEach(::refreshOne)
     }
 
     fun refreshOne(entry: CatalogEntry) {
@@ -220,7 +238,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun entryById(entryId: String): CatalogEntry? = Catalog.entries.firstOrNull { it.id == entryId }
+    private fun entryById(entryId: String): CatalogEntry? = catalog.firstOrNull { it.id == entryId }
 
     private fun currentState(entryId: String): EntryState? =
         _entries.value.firstOrNull { it.entry.id == entryId }?.state
