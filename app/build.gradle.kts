@@ -27,6 +27,12 @@ android {
         compose = true
     }
 
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(rootProject.file("catalog"))
+        }
+    }
+
     signingConfigs {
         if (keystoreProperties.getProperty("storeFile") != null) {
             create("release") {
@@ -69,4 +75,5 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

@@ -73,6 +73,18 @@
   обновление поверх упадёт с INSTALL_FAILED_UPDATE_INCOMPATIBLE (после скачивания 2,5 ГБ).
 - Место на устройстве: тома 2,5 ГБ + APK 2,7 ГБ на пике, после первого запуска игра распаковывает OBB (~3 ГБ).
 
+## 2026-12-11 — каталог в JSON (ветка `feature/remote-catalog`, PR)
+
+- `Catalog.kt` удалён, список игр — `catalog/catalog.json` (встраивается в APK как `assets/catalog.json`
+  через `sourceSets.main.assets.srcDir`). `CatalogSource` при запуске качает
+  `raw.githubusercontent.com/des1roer/free-launcher/main/catalog/catalog.json`, кеширует в prefs `catalog`;
+  без сети — кеш или встроенная копия. Правка `catalog/` не запускает релиз (не в `paths` release.yml).
+- Селекторы в JSON: `auto` (по умолчанию: `.apk` / `.7z` / тома `.7z.001`), `preferred`, `cortex-a720`.
+  `SplitArchiveAssetSelector` заменён `AutoAssetSelector`. Неверные записи пропускаются; `sharedDataDirs`
+  проверяются на `[A-Za-z0-9_-]+` (их стирает «Удалить»).
+- **Icewind Dale в JSON не перенесена**: это платная игра Beamdog из репака, публичный лаунчер раздавал бы её
+  всем. BG:EE/BG2:EE по той же причине не добавлялись (просьба пользователя, отказ).
+
 ## Не сделано / не проверено
 
 - **Автообновление на устройстве не проверено.** Шаг: разблокировать POCO Pad, открыть Free Launcher (0.2.9) →
