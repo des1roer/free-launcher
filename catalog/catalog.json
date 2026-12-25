@@ -63,6 +63,12 @@
       "name": "Icewind Dale: Enhanced Edition",
       "repo": "https://github.com/des1roer/iwd-gold",
       "package": "com.beamdog.icewinddale"
+    },
+    {
+      "id": "pstee",
+      "name": "Planescape: Torment: Enhanced Edition",
+      "repo": "https://github.com/des1roer/pstee-android",
+      "package": "com.beamdog.pstee"
     }
   ]
 }
