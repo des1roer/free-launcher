@@ -63,6 +63,12 @@
       "name": "Icewind Dale: Enhanced Edition",
       "repo": "https://github.com/des1roer/iwd-gold",
       "package": "com.beamdog.icewinddale"
+    },
+    {
+      "id": "xcom2",
+      "name": "XCOM 2 Collection",
+      "repo": "https://github.com/des1roer/xcom2-gold",
+      "package": "com.feralinteractive.xcom2_android"
     }
   ]
 }
