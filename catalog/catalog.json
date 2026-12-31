@@ -69,6 +69,12 @@
       "name": "Planescape: Torment: Enhanced Edition",
       "repo": "https://github.com/des1roer/pstee-android",
       "package": "com.beamdog.pstee"
+    },
+    {
+      "id": "xcom2",
+      "name": "XCOM 2 Collection",
+      "repo": "https://github.com/des1roer/xcom2-gold",
+      "package": "com.feralinteractive.xcom2_android"
     }
   ]
 }

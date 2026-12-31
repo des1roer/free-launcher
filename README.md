@@ -20,6 +20,8 @@ APK, запускает установленную игру — без Google Pl
 - Baldur's Gate: Enhanced Edition
 - Baldur's Gate II: Enhanced Edition
 - Icewind Dale: Enhanced Edition
+- Planescape: Torment: Enhanced Edition
+- XCOM 2 Collection
 
 Формат записи:
 
