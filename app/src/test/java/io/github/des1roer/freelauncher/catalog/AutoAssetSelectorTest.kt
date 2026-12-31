@@ -28,6 +28,18 @@ class AutoAssetSelectorTest {
     }
 
     @Test
+    fun `takes the first volume of a packed apks set`() {
+        assertEquals(
+            "40990-Civilization-VI-v1-2-5.apks.7z.001",
+            pick(
+                "40990-Civilization-VI-v1-2-5.apks.7z.003",
+                "40990-Civilization-VI-v1-2-5.apks.7z.001",
+                "40990-Civilization-VI-v1-2-5.apks.7z.002",
+            ),
+        )
+    }
+
+    @Test
     fun `an archive beats a plain apk`() {
         assertEquals("game-full.7z.001", pick("game-light.apk", "game-full.7z.001", "game-full.7z.002"))
     }

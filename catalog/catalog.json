@@ -75,6 +75,12 @@
       "name": "XCOM 2 Collection",
       "repo": "https://github.com/des1roer/xcom2-gold",
       "package": "com.feralinteractive.xcom2_android"
+    },
+    {
+      "id": "civ6",
+      "name": "Sid Meier's Civilization VI",
+      "repo": "https://github.com/des1roer/civ-6-android",
+      "package": "com.aspyr.civvi"
     }
   ]
 }
