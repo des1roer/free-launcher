@@ -14,8 +14,8 @@ class ApkInstaller(private val context: Context) {
     fun install(file: File, entryId: String, tag: String, onUnpackProgress: (Float) -> Unit = {}) =
         install(listOf(file), entryId, tag, onUnpackProgress)
 
-    /** Blocking. Writes the APK (or the APK inside a `.7z`, possibly split into [files] volumes)
-     * into an install session and commits it. */
+    /** Blocking. Writes the APK (or the APK or `.apks` split set inside a `.7z`, possibly split
+     * into [files] volumes) into an install session and commits it. */
     @Throws(IOException::class)
     fun install(files: List<File>, entryId: String, tag: String, onUnpackProgress: (Float) -> Unit = {}) {
         val installer = context.packageManager.packageInstaller
@@ -26,9 +26,13 @@ class ApkInstaller(private val context: Context) {
                 if (ArchivedApk.isArchive(files.first())) {
                     ArchivedApk.open(files).use { apk ->
                         requireFreeSpace(apk.size)
-                        session.openWrite("apk", 0, apk.size).use { output ->
-                            apk.copyTo(output) { written, total -> onUnpackProgress(written.toFloat() / total) }
-                            session.fsync(output)
+                        apk.forEachApk(
+                            onProgress = { read, total -> onUnpackProgress(read.toFloat() / total) },
+                        ) { name, size, input ->
+                            session.openWrite(name, 0, size).use { output ->
+                                input.copyTo(output, BUFFER_SIZE)
+                                session.fsync(output)
+                            }
                         }
                     }
                 } else {
@@ -74,6 +78,7 @@ class ApkInstaller(private val context: Context) {
 
     private companion object {
         const val FREE_SPACE_MARGIN = 512L * 1024 * 1024
+        const val BUFFER_SIZE = 256 * 1024
         const val GB = 1024.0 * 1024 * 1024
     }
 }
