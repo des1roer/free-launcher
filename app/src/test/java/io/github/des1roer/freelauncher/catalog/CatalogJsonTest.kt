@@ -1,5 +1,6 @@
 package io.github.des1roer.freelauncher.catalog
 
+import io.github.des1roer.freelauncher.github.ReleaseAsset
 import java.io.File
 import org.json.JSONException
 import org.junit.Assert.assertEquals
@@ -49,6 +50,26 @@ class CatalogJsonTest {
     }
 
     @Test
+    fun `an obb patch game takes the zip kit`() {
+        val entry = CatalogJson.parse(
+            """{"games":[{"id":"x","name":"X","repo":"o/x","package":"com.x",
+                "obbPatch":{"files":["main.1.com.x.obb","patch.1.com.x.obb"]}}]}""",
+        ).single()
+        assertEquals(ObbPatchSpec(listOf("main.1.com.x.obb", "patch.1.com.x.obb")), entry.obbPatch)
+        assertEquals(PatchKitAssetSelector, entry.assetSelector)
+        assertEquals(
+            "kit_patch.zip",
+            entry.assetSelector.select(
+                listOf(
+                    ReleaseAsset("game.apk.7z.001", "u", 1),
+                    ReleaseAsset("kit_patch.zip", "u", 1),
+                ),
+                KnownDevice.OTHER,
+            )?.name,
+        )
+    }
+
+    @Test
     fun `broken games are skipped and the rest survive`() {
         val entries = CatalogJson.parse(
             """{"games":[
@@ -56,6 +77,8 @@ class CatalogJsonTest {
                 {"id":"bad-repo","name":"X","repo":"https://gitlab.com/o/x","package":"x"},
                 {"id":"bad-selector","name":"X","repo":"o/x","package":"x","assets":{"selector":"magic"}},
                 {"id":"escaping-dir","name":"X","repo":"o/x","package":"x","sharedDataDirs":["../DCIM"]},
+                {"id":"escaping-obb","name":"X","repo":"o/x","package":"x","obbPatch":{"files":["../x.obb"]}},
+                {"id":"no-obb-files","name":"X","repo":"o/x","package":"x","obbPatch":{"files":[]}},
                 {"id":"ok","name":"OK","repo":"o/ok","package":"ok"},
                 {"id":"ok","name":"Duplicate","repo":"o/dup","package":"dup"}
             ]}""",

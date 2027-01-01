@@ -21,6 +21,10 @@ sealed interface EntryState {
     /** Streaming the APK out of a `.apk.7z` into the install session; [progress] in [0f, 1f]. */
     data class Unpacking(val progress: Float) : EntryState
     data object Installing : EntryState
+    /** Writing an OBB patch kit into the installed game's OBB files; [progress] in [0f, 1f]. */
+    data class Patching(val progress: Float) : EntryState
+    /** An OBB patch kit is available, but the game it patches is not installed. */
+    data object GameRequired : EntryState
     data class AwaitingInstallPermission(val files: List<File>, val tag: String) : EntryState
     data object Deleting : EntryState
     data class Error(val message: String) : EntryState

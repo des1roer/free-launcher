@@ -50,6 +50,12 @@ fun CatalogEntryCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                 }
+                is EntryState.Patching -> {
+                    Text("Запись читов… ${(state.progress * 100).toInt()}%")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                }
+                EntryState.GameRequired -> Text("Сначала установите игру и запустите её один раз")
                 EntryState.Installing -> {
                     Text("Установка…")
                     Spacer(modifier = Modifier.height(4.dp))
@@ -71,15 +77,18 @@ fun CatalogEntryCard(
                 )
             }
 
+            val patchKit = model.entry.obbPatch != null
             val label = when (model.state) {
-                is EntryState.NotInstalled -> "Установить"
-                is EntryState.UpdateAvailable -> "Обновить"
+                is EntryState.NotInstalled -> if (patchKit) "Установить читы" else "Установить"
+                is EntryState.UpdateAvailable -> if (patchKit) "Обновить читы" else "Обновить"
+                EntryState.GameRequired -> "Проверить"
                 is EntryState.UpToDate -> "Играть"
                 is EntryState.Error -> "Повторить"
                 else -> null
             }
             val busy = model.state is EntryState.Checking || model.state is EntryState.Downloading ||
                 model.state is EntryState.Unpacking || model.state is EntryState.Installing ||
+                model.state is EntryState.Patching ||
                 model.state is EntryState.Deleting
             val deleteLabel = when {
                 busy -> null
