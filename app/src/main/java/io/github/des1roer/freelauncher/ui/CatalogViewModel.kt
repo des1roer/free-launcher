@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.des1roer.freelauncher.catalog.CatalogEntry
 import io.github.des1roer.freelauncher.catalog.CatalogSource
 import io.github.des1roer.freelauncher.catalog.DeviceProfile
+import io.github.des1roer.freelauncher.catalog.PatchKitAssetSelector
+import io.github.des1roer.freelauncher.catalog.ReleasePicker
 import io.github.des1roer.freelauncher.catalog.SplitArchive
 import io.github.des1roer.freelauncher.github.GitHubReleaseApi
 import io.github.des1roer.freelauncher.github.ReleaseAsset
@@ -118,17 +120,17 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             try {
+                if (entry.obbPatch != null) {
+                    val state = obbPatchState(entry, installedPkg)
+                    update(entry.id) { state }
+                    return@launch
+                }
                 val release = withContext(Dispatchers.IO) {
                     api.fetchLatestRelease(entry.githubOwner, entry.githubRepo)
                 }
                 val assets = entry.assetSelector.select(release.assets, DeviceProfile.current)
                     ?.let { SplitArchive.volumes(it, release.assets) }
                 val installedTag = tagStore.get(entry.id)
-                if (entry.obbPatch != null && assets != null) {
-                    val state = obbPatchState(entry, installedPkg, installedTag, release.tagName, assets)
-                    update(entry.id) { state }
-                    return@launch
-                }
                 update(entry.id) {
                     when {
                         assets == null -> EntryState.Error("No compatible asset in ${release.tagName}")
@@ -143,27 +145,39 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private suspend fun obbPatchState(
-        entry: CatalogEntry,
-        installedPkg: InstalledVersion?,
-        installedTag: String?,
-        latestTag: String,
-        assets: List<ReleaseAsset>,
-    ): EntryState {
-        if (installedPkg == null) return EntryState.GameRequired
+    /** The game itself comes from the newest release that has it, the patch kit from the newest
+     * release with a `.zip`: a repo like xcom2-gold publishes them separately. */
+    @Throws(IOException::class)
+    private suspend fun obbPatchState(entry: CatalogEntry, installedPkg: InstalledVersion?): EntryState {
+        val releases = withContext(Dispatchers.IO) { api.fetchReleases(entry.githubOwner, entry.githubRepo) }
+        if (installedPkg == null) {
+            val game = ReleasePicker.newest(releases, entry.assetSelector, DeviceProfile.current)
+            return if (game != null) EntryState.NotInstalled(game.tag, game.assets) else EntryState.GameRequired
+        }
+        val kit = ReleasePicker.newest(releases, PatchKitAssetSelector, DeviceProfile.current)
+            ?: return EntryState.UpToDate(installedPkg.versionName)
+        val files = obbFiles(entry)
+        val canSeeObb = getApplication<Application>().packageManager.canRequestPackageInstalls()
+        if (canSeeObb && !withContext(Dispatchers.IO) { files.all(File::isFile) }) return EntryState.NeedsFirstLaunch
+        val patchTag = tagStore.get(patchTagKey(entry))
         val regions = obbPatchStore.load(entry.id)
-        val applied = installedTag != null && regions != null && withContext(Dispatchers.IO) {
+        val applied = patchTag != null && regions != null && withContext(Dispatchers.IO) {
             try {
-                ObbPatchKit.isApplied(regions, obbFiles(entry))
+                ObbPatchKit.isApplied(regions, files)
             } catch (e: IOException) {
                 false
             }
         }
         return when {
-            !applied -> EntryState.NotInstalled(latestTag, assets)
-            installedTag == latestTag -> EntryState.UpToDate("читы $installedTag")
-            else -> EntryState.UpdateAvailable("читы $installedTag", latestTag, assets)
+            applied && patchTag == kit.tag -> EntryState.UpToDate("${installedPkg.versionName} · читы $patchTag")
+            else -> EntryState.PatchAvailable(kit.tag, kit.assets.single(), update = applied)
         }
+    }
+
+    private fun patchTagKey(entry: CatalogEntry) = "${entry.id}#patch"
+
+    fun onResumed() {
+        _entries.value.filter { it.state is EntryState.NeedsFirstLaunch }.forEach { refreshOne(it.entry) }
     }
 
     private fun obbFiles(entry: CatalogEntry): List<File> {
@@ -176,6 +190,8 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
             is EntryState.UpToDate -> LaunchHelper.launch(getApplication<Application>(), entry.packageId)
             is EntryState.NotInstalled -> startInstall(entry, state.assets, state.latestTag)
             is EntryState.UpdateAvailable -> startInstall(entry, state.assets, state.latestTag)
+            is EntryState.PatchAvailable -> startInstall(entry, listOf(state.asset), state.latestTag)
+            is EntryState.NeedsFirstLaunch -> LaunchHelper.launch(getApplication<Application>(), entry.packageId)
             is EntryState.GameRequired -> refreshOne(entry)
             is EntryState.Error -> refreshOne(entry)
             else -> Unit
@@ -213,7 +229,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun installDownloaded(entry: CatalogEntry, files: List<File>, tag: String) {
-        if (entry.obbPatch != null) {
+        if (entry.obbPatch != null && files.single().name.endsWith(".zip", ignoreCase = true)) {
             applyObbPatch(entry, files.single(), tag)
             return
         }
@@ -252,7 +268,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                 }
                 obbPatchStore.save(entry.id, kit.regions)
             }
-            tagStore.set(entry.id, tag)
+            tagStore.set(patchTagKey(entry), tag)
             refreshOne(entry)
         } catch (e: IOException) {
             update(entry.id) { EntryState.Error("Не удалось записать читы: ${e.message}") }
@@ -294,6 +310,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
 
     private fun onUninstalled(entry: CatalogEntry) {
         tagStore.remove(entry.id)
+        tagStore.remove(patchTagKey(entry))
         obbPatchStore.remove(entry.id)
         val withFiles = deleteFilesAfterUninstall.remove(entry.id) ?: false
         viewModelScope.launch { finishDeletion(entry, withFiles) }

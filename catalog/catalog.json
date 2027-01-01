@@ -75,6 +75,7 @@
       "name": "XCOM 2 Collection",
       "repo": "https://github.com/des1roer/xcom2-gold",
       "package": "com.feralinteractive.xcom2_android",
+      "assets": { "mustContain": ["xcom-2-collection"] },
       "obbPatch": {
         "files": [
           "main.76793.com.feralinteractive.xcom2_android.obb",

@@ -21,7 +21,7 @@ object CatalogJson {
     private fun entry(json: JSONObject): CatalogEntry? = try {
         val repo = REPO.matchEntire(json.getString("repo").trim())
         val obbPatch = json.optJSONObject("obbPatch")?.let { ObbPatchSpec(strings(it.getJSONArray("files"))) }
-        val selector = if (obbPatch != null) PatchKitAssetSelector else selector(json.optJSONObject("assets"))
+        val selector = selector(json.optJSONObject("assets"))
         val dataDirs = strings(json.optJSONArray("sharedDataDirs"))
         val obbFilesValid = obbPatch == null || (obbPatch.files.isNotEmpty() && obbPatch.files.all(OBB_FILE::matches))
         if (repo == null || selector == null || !dataDirs.all(DATA_DIR::matches) || !obbFilesValid) {

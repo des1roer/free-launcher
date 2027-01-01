@@ -56,6 +56,8 @@ fun CatalogEntryCard(
                     LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                 }
                 EntryState.GameRequired -> Text("Сначала установите игру и запустите её один раз")
+                EntryState.NeedsFirstLaunch -> Text("Запустите игру один раз, чтобы она распаковала данные, затем вернитесь за читами")
+                is EntryState.PatchAvailable -> Text("Читы: ${state.latestTag}${sizeSuffix(listOf(state.asset))}")
                 EntryState.Installing -> {
                     Text("Установка…")
                     Spacer(modifier = Modifier.height(4.dp))
@@ -77,10 +79,11 @@ fun CatalogEntryCard(
                 )
             }
 
-            val patchKit = model.entry.obbPatch != null
-            val label = when (model.state) {
-                is EntryState.NotInstalled -> if (patchKit) "Установить читы" else "Установить"
-                is EntryState.UpdateAvailable -> if (patchKit) "Обновить читы" else "Обновить"
+            val label = when (val state = model.state) {
+                is EntryState.NotInstalled -> "Установить"
+                is EntryState.UpdateAvailable -> "Обновить"
+                is EntryState.PatchAvailable -> if (state.update) "Обновить читы" else "Установить читы"
+                EntryState.NeedsFirstLaunch -> "Играть"
                 EntryState.GameRequired -> "Проверить"
                 is EntryState.UpToDate -> "Играть"
                 is EntryState.Error -> "Повторить"

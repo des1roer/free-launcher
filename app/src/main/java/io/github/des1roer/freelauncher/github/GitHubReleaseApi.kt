@@ -3,6 +3,7 @@ package io.github.des1roer.freelauncher.github
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Thin client for the GitHub REST endpoints this app needs. No auth, no retries by design -
@@ -19,7 +20,17 @@ class GitHubReleaseApi(
     fun fetchReleaseByTag(owner: String, repo: String, tag: String): ReleaseInfo =
         fetch("https://api.github.com/repos/$owner/$repo/releases/tags/$tag", "$owner/$repo@$tag")
 
-    private fun fetch(url: String, what: String): ReleaseInfo {
+    /** Published releases, newest first (the first page is plenty for a game repo). */
+    @Throws(IOException::class)
+    fun fetchReleases(owner: String, repo: String): List<ReleaseInfo> {
+        val body = get("https://api.github.com/repos/$owner/$repo/releases?per_page=30", "$owner/$repo releases")
+        val array = JSONArray(body)
+        return (0 until array.length()).map { parseRelease(array.getJSONObject(it)) }
+    }
+
+    private fun fetch(url: String, what: String): ReleaseInfo = parseRelease(JSONObject(get(url, what)))
+
+    private fun get(url: String, what: String): String {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -36,14 +47,13 @@ class GitHubReleaseApi(
             if (code !in 200..299) {
                 throw IOException("GitHub API returned $code for $what: $body")
             }
-            return parseRelease(body)
+            return body
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun parseRelease(body: String): ReleaseInfo {
-        val json = JSONObject(body)
+    private fun parseRelease(json: JSONObject): ReleaseInfo {
         val assetsJson = json.getJSONArray("assets")
         val assets = buildList {
             for (i in 0 until assetsJson.length()) {

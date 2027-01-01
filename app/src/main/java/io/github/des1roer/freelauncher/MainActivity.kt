@@ -69,6 +69,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResumed()
+    }
+
     private fun requestStorageAccess(resume: () -> Unit) {
         resumeAfterStorageAccess = resume
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
