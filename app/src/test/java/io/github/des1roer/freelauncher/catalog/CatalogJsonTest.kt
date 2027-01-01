@@ -50,16 +50,16 @@ class CatalogJsonTest {
     }
 
     @Test
-    fun `an obb patch game takes the zip kit`() {
+    fun `an obb patch game keeps its game selector and the kit is the zip`() {
         val entry = CatalogJson.parse(
-            """{"games":[{"id":"x","name":"X","repo":"o/x","package":"com.x",
+            """{"games":[{"id":"x","name":"X","repo":"o/x","package":"com.x","assets":{"mustContain":["full"]},
                 "obbPatch":{"files":["main.1.com.x.obb","patch.1.com.x.obb"]}}]}""",
         ).single()
         assertEquals(ObbPatchSpec(listOf("main.1.com.x.obb", "patch.1.com.x.obb")), entry.obbPatch)
-        assertEquals(PatchKitAssetSelector, entry.assetSelector)
+        assertEquals(AutoAssetSelector(mustContain = listOf("full")), entry.assetSelector)
         assertEquals(
             "kit_patch.zip",
-            entry.assetSelector.select(
+            PatchKitAssetSelector.select(
                 listOf(
                     ReleaseAsset("game.apk.7z.001", "u", 1),
                     ReleaseAsset("kit_patch.zip", "u", 1),

@@ -23,8 +23,12 @@ sealed interface EntryState {
     data object Installing : EntryState
     /** Writing an OBB patch kit into the installed game's OBB files; [progress] in [0f, 1f]. */
     data class Patching(val progress: Float) : EntryState
-    /** An OBB patch kit is available, but the game it patches is not installed. */
+    /** An OBB patch kit is available, but the game it patches is not installed and the repo doesn't ship it. */
     data object GameRequired : EntryState
+    /** The game is installed but hasn't unpacked its OBB files yet: it has to be launched once. */
+    data object NeedsFirstLaunch : EntryState
+    /** [asset] is the patch kit for the installed game; [update] when an older kit is in place. */
+    data class PatchAvailable(val latestTag: String, val asset: ReleaseAsset, val update: Boolean) : EntryState
     data class AwaitingInstallPermission(val files: List<File>, val tag: String) : EntryState
     data object Deleting : EntryState
     data class Error(val message: String) : EntryState
