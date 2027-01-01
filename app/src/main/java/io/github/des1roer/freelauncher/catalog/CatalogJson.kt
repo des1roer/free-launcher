@@ -7,6 +7,7 @@ import org.json.JSONObject
 /** Reads `catalog/catalog.json` (format in README); a malformed game is skipped, not the whole catalog. */
 object CatalogJson {
     private val DATA_DIR = Regex("[A-Za-z0-9_-]+")
+    private val OBB_FILE = Regex("""[A-Za-z0-9_.-]+\.obb""")
     private val REPO = Regex("""^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?/?$""")
 
     @Throws(JSONException::class)
@@ -19,9 +20,11 @@ object CatalogJson {
 
     private fun entry(json: JSONObject): CatalogEntry? = try {
         val repo = REPO.matchEntire(json.getString("repo").trim())
-        val selector = selector(json.optJSONObject("assets"))
+        val obbPatch = json.optJSONObject("obbPatch")?.let { ObbPatchSpec(strings(it.getJSONArray("files"))) }
+        val selector = if (obbPatch != null) PatchKitAssetSelector else selector(json.optJSONObject("assets"))
         val dataDirs = strings(json.optJSONArray("sharedDataDirs"))
-        if (repo == null || selector == null || !dataDirs.all(DATA_DIR::matches)) {
+        val obbFilesValid = obbPatch == null || (obbPatch.files.isNotEmpty() && obbPatch.files.all(OBB_FILE::matches))
+        if (repo == null || selector == null || !dataDirs.all(DATA_DIR::matches) || !obbFilesValid) {
             null
         } else {
             CatalogEntry(
@@ -32,6 +35,7 @@ object CatalogJson {
                 packageId = json.getString("package"),
                 assetSelector = selector,
                 sharedDataDirs = dataDirs,
+                obbPatch = obbPatch,
             )
         }
     } catch (e: JSONException) {

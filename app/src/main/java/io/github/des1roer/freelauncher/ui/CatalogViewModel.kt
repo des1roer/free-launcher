@@ -1,5 +1,6 @@
 package io.github.des1roer.freelauncher.ui
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.PackageInstaller
 import android.os.Environment
@@ -17,8 +18,11 @@ import io.github.des1roer.freelauncher.install.ArchivedApk
 import io.github.des1roer.freelauncher.install.CatalogEventBus
 import io.github.des1roer.freelauncher.install.GameDataStore
 import io.github.des1roer.freelauncher.install.InstallOutcome
+import io.github.des1roer.freelauncher.install.InstalledVersion
 import io.github.des1roer.freelauncher.install.InstalledTagStore
 import io.github.des1roer.freelauncher.install.LaunchHelper
+import io.github.des1roer.freelauncher.install.ObbPatchKit
+import io.github.des1roer.freelauncher.install.ObbPatchStore
 import io.github.des1roer.freelauncher.install.PackageInspector
 import io.github.des1roer.freelauncher.install.PackageRemover
 import io.github.des1roer.freelauncher.install.StorageAccess
@@ -41,6 +45,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     private val installer = ApkInstaller(application)
     private val remover = PackageRemover(application)
     private val dataStore = GameDataStore(Environment.getExternalStorageDirectory())
+    private val obbPatchStore = ObbPatchStore(application.filesDir)
     private val deleteFilesAfterUninstall = mutableMapOf<String, Boolean>()
     private val catalogSource = CatalogSource(application)
     private var catalog: List<CatalogEntry> = catalogSource.local()
@@ -119,6 +124,11 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
                 val assets = entry.assetSelector.select(release.assets, DeviceProfile.current)
                     ?.let { SplitArchive.volumes(it, release.assets) }
                 val installedTag = tagStore.get(entry.id)
+                if (entry.obbPatch != null && assets != null) {
+                    val state = obbPatchState(entry, installedPkg, installedTag, release.tagName, assets)
+                    update(entry.id) { state }
+                    return@launch
+                }
                 update(entry.id) {
                     when {
                         assets == null -> EntryState.Error("No compatible asset in ${release.tagName}")
@@ -133,11 +143,40 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun obbPatchState(
+        entry: CatalogEntry,
+        installedPkg: InstalledVersion?,
+        installedTag: String?,
+        latestTag: String,
+        assets: List<ReleaseAsset>,
+    ): EntryState {
+        if (installedPkg == null) return EntryState.GameRequired
+        val regions = obbPatchStore.load(entry.id)
+        val applied = installedTag != null && regions != null && withContext(Dispatchers.IO) {
+            try {
+                ObbPatchKit.isApplied(regions, obbFiles(entry))
+            } catch (e: IOException) {
+                false
+            }
+        }
+        return when {
+            !applied -> EntryState.NotInstalled(latestTag, assets)
+            installedTag == latestTag -> EntryState.UpToDate("читы $installedTag")
+            else -> EntryState.UpdateAvailable("читы $installedTag", latestTag, assets)
+        }
+    }
+
+    private fun obbFiles(entry: CatalogEntry): List<File> {
+        val dir = File(Environment.getExternalStorageDirectory(), "Android/obb/${entry.packageId}")
+        return entry.obbPatch?.files.orEmpty().map { File(dir, it) }
+    }
+
     fun onPrimaryAction(entry: CatalogEntry) {
         when (val state = currentState(entry.id)) {
             is EntryState.UpToDate -> LaunchHelper.launch(getApplication<Application>(), entry.packageId)
             is EntryState.NotInstalled -> startInstall(entry, state.assets, state.latestTag)
             is EntryState.UpdateAvailable -> startInstall(entry, state.assets, state.latestTag)
+            is EntryState.GameRequired -> refreshOne(entry)
             is EntryState.Error -> refreshOne(entry)
             else -> Unit
         }
@@ -174,6 +213,10 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun installDownloaded(entry: CatalogEntry, files: List<File>, tag: String) {
+        if (entry.obbPatch != null) {
+            applyObbPatch(entry, files.single(), tag)
+            return
+        }
         update(entry.id) { if (ArchivedApk.isArchive(files.first())) EntryState.Unpacking(0f) else EntryState.Installing }
         var shownPercent = 0
         try {
@@ -189,6 +232,32 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
             update(entry.id) { EntryState.Installing }
         } catch (e: IOException) {
             update(entry.id) { EntryState.Error("Не удалось установить: ${e.message}") }
+        }
+    }
+
+    private suspend fun applyObbPatch(entry: CatalogEntry, kitFile: File, tag: String) {
+        update(entry.id) { EntryState.Patching(0f) }
+        var shownPercent = 0
+        try {
+            withContext(Dispatchers.IO) {
+                getApplication<Application>().getSystemService(ActivityManager::class.java)
+                    .killBackgroundProcesses(entry.packageId)
+                val kit = ObbPatchKit.open(kitFile)
+                kit.apply(obbFiles(entry)) { progress ->
+                    val percent = (progress * 100).toInt()
+                    if (percent != shownPercent) {
+                        shownPercent = percent
+                        update(entry.id) { EntryState.Patching(percent / 100f) }
+                    }
+                }
+                obbPatchStore.save(entry.id, kit.regions)
+            }
+            tagStore.set(entry.id, tag)
+            refreshOne(entry)
+        } catch (e: IOException) {
+            update(entry.id) { EntryState.Error("Не удалось записать читы: ${e.message}") }
+        } finally {
+            kitFile.delete()
         }
     }
 
@@ -225,6 +294,7 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
 
     private fun onUninstalled(entry: CatalogEntry) {
         tagStore.remove(entry.id)
+        obbPatchStore.remove(entry.id)
         val withFiles = deleteFilesAfterUninstall.remove(entry.id) ?: false
         viewModelScope.launch { finishDeletion(entry, withFiles) }
     }

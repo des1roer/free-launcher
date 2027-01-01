@@ -82,6 +82,12 @@ data class CortexA720FastAssetSelector(
     }
 }
 
+/** For an `obbPatch` game: the release's `.zip` patch kit. */
+data object PatchKitAssetSelector : AssetSelector {
+    override fun select(assets: List<ReleaseAsset>, device: KnownDevice): ReleaseAsset? =
+        assets.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+}
+
 /**
  * Default for catalog games: installs whatever the release ships - an `.apk`, an APK packed as
  * `.7z`, or a 7z split into `.7z.001`, `.7z.002`, ... volumes (the rest are found by
